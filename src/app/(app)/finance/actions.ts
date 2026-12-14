@@ -11,6 +11,7 @@ import { createExpenseDoc, updateExpenseDoc, postExpenseDoc, reverseExpenseDoc, 
 import { recordClientInvoice, recordPayment, recordCredit, releaseHoldback, voidClientInvoice, reversePayment } from "@/modules/finance/receivables";
 import { setPeriodStatus } from "@/modules/finance/periods";
 import { validation } from "@/lib/errors";
+import { sendChangeOrderToOps } from "@/modules/finance/handover";
 
 const s = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -247,4 +248,12 @@ export async function periodAction(_p: ActionResult | null, fd: FormData) {
 
 export async function supplierLookupAction(q: string) {
   return withActor(async (actor) => (await searchSuppliers(actor, q)).map((x) => ({ id: x.id, label: x.name })));
+}
+
+export async function sendChangeOrderToOpsAction(_p: ActionResult | null, fd: FormData) {
+  return withActor(async (actor) => {
+    await sendChangeOrderToOps(actor, s(fd, "changeOrderId"));
+    revalidatePath(projectPath(fd));
+    return null;
+  }, "Scope sent to Operations.");
 }

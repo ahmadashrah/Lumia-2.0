@@ -175,3 +175,6 @@ export async function canAccessCrmFile(actor: Actor, fileId: string): Promise<bo
   if (!doc) return null;
   return (await isModuleEnabled("crm")) && canAny(actor, ["crm.read", "crm.edit"]);
 }
+
+/** C → B award registration receiver (integration layer only). */
+export { registerAward } from "./awards";

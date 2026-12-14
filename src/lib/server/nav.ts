@@ -21,9 +21,9 @@ export const IMPLEMENTED_ROUTES = new Set<string>([
   "/field",
   "/ops", "/ops/projects", "/ops/schedule", "/ops/plans", "/ops/reports", "/ops/scores",
   "/crm", "/crm/companies", "/crm/contacts", "/crm/duplicates", "/search",
-  "/tender", "/tender/list", "/tender/calendar", "/tender/reminders",
+  "/tender", "/tender/list", "/tender/calendar", "/tender/reminders", "/tender/awards",
   "/finance", "/finance/projects", "/finance/purchase-orders", "/finance/expenses", "/finance/invoices", "/finance/periods", "/finance/settings",
-  "/admin/users", "/admin/switches", "/admin/audit", "/account",
+  "/admin/users", "/admin/switches", "/admin/automations", "/admin/providers", "/admin/jobs", "/admin/audit", "/account",
 ]);
 
 export function isImplemented(href: string) {

@@ -46,12 +46,17 @@ Rules:
 
 ## Integration jobs (Phase 6)
 - `plat_integration_job`: kind, idempotency key (unique), correlation ID, automation key + version, payload (validated, permitted fields only), status `PENDING → RUNNING → SUCCEEDED | FAILED | SUSPENDED | CANCELLED`, bounded attempts with backoff.
-- Jobs are created inside the business transaction (transactional outbox). The worker claims with `FOR UPDATE SKIP LOCKED`.
+- Jobs are created inside the business transaction (transactional outbox). Execution claims a job atomically (`PENDING → RUNNING` conditional update), so concurrent workers never run a job twice; jobs stuck in RUNNING for > 10 min return to PENDING.
+- Handlers are registered by `src/modules/integration/handlers.ts` (the only place that combines module interfaces) and loaded lazily by the job runner. Each handler mirrors its outcome onto the owning business record (e.g. `tdr_handover_operation`, `fin_change_order`) through that module's interface.
 - Before every execution the worker re-checks the automation gate. If blocked → `SUSPENDED` with reason. Suspended jobs are **not** replayed automatically after reactivation; an authorized user must resume them.
 - Receivers are idempotent (unique source keys), so duplicate events never create duplicate records.
 
 ## Outbound messages
 `plat_outbound_message` with statuses `QUEUED → SENDING → SENT | FAILED | UNCERTAIN`. A provider timeout after the request was sent yields `UNCERTAIN`; it is never retried automatically — an authorized user reconciles (confirm delivered / confirm not delivered → requeue).
+Providers (`plat_provider`): Sandbox email/SMS, SMTP, Zoho Mail, Twilio; one active per channel; secret encrypted and write-only. `LUMIA_FORCE_SANDBOX_PROVIDERS=true` (or NODE_ENV=test) makes every send go to the sandbox adapter.
+
+## Worker
+`scripts/worker.ts` (`npm run worker`, `--once` for a single cycle; interval `LUMIA_WORKER_INTERVAL_SECONDS`, default 30). Each step reads the clock itself. Every automated item passes `checkAutomationGate` (emergency shutdown → automation switch → required modules) immediately before it runs.
 
 ## Security
 - Server-side authorization on every action and page; 404 for unauthorized pages; DENIED audit rows.

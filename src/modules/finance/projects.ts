@@ -9,6 +9,7 @@ import { findByReference, mapModuleRecord } from "@/modules/platform/registry/se
 import { getUsersBasic } from "@/modules/platform/users/service";
 import { getFileMeta, storeFile } from "@/modules/platform/files/service";
 import { financeGuard } from "./access";
+import { onChangeOrderApproved } from "./handover";
 import { currency, money, nextNumber, optDateOnly, optText, reqText, requireReason } from "./common";
 import { projectFinancials } from "./calculations";
 
@@ -244,6 +245,7 @@ export async function decideChangeOrder(actor: Actor, changeOrderId: string, dec
   return db.$transaction(async (tx) => {
     const r = await tx.finChangeOrder.updateMany({ where: { id: changeOrderId, status: co.status }, data: { status: decision, statusReason: reason?.trim() || null, decidedById: actor.userId!, decidedAt: new Date(), version: { increment: 1 } } });
     if (!r.count) throw conflict("The change order was changed meanwhile.");
+    if (decision === "APPROVED") await onChangeOrderApproved(tx, { ...co, decidedAt: new Date() }, co.project, actor.correlationId);
     await recordAudit(tx, actor, { module: "finance", action: `change_order.${decision.toLowerCase()}`, entityType: "FinProject", entityId: co.projectId, before: { number: co.number, status: co.status }, after: { number: co.number, status: decision, amount: co.amount.toString(), currency: co.project.currency }, reason, result: "SUCCESS" });
   });
 }

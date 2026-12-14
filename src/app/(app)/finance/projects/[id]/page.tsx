@@ -15,6 +15,9 @@ import * as A from "../../actions";
 import { Amt, CATEGORY_OPTIONS, COST_CATEGORY_LABEL, DOC_TYPE_LABEL, PO_STATUS_LABEL, PROJECT_STATUS_LABEL, Pct } from "../../shared";
 import { ProjectFields } from "../project-fields";
 import { PoActions } from "../../po-actions";
+import { HandoverReceiptsCard } from "../../../handover-receipts";
+
+const CO_TRANSFER_LABEL: Record<string, string> = { NOT_SENT: "Not sent", QUEUED: "Queued", SENT: "Sent", FAILED: "Failed", SUSPENDED: "Suspended" };
 
 export default async function FinProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const actor = await requirePagePermission("finance.read", "finance");
@@ -127,6 +130,23 @@ export default async function FinProjectPage({ params, searchParams }: { params:
                 </div>
               )}
             </Card>
+            {p.awardSnapshot && typeof p.awardSnapshot === "object" && (() => {
+              const snap = p.awardSnapshot as { tenderCode?: string; scope?: string | null; confirmedAt?: string; awardedEstimate?: { revision: number; currency: string; bidPrice: string | null; directCost: string | null; totalCost: string | null } | null };
+              const est = snap.awardedEstimate;
+              return (
+                <Card title="From the award handover" subtitle="Snapshot recorded when the award was confirmed. For reference only.">
+                  <DefinitionList items={[
+                    ["Tender", snap.tenderCode ?? "—"],
+                    ["Confirmed", snap.confirmedAt ? fmtDateTime(new Date(snap.confirmedAt)) : "—"],
+                    ["Scope", snap.scope ?? "—"],
+                    ["Awarded estimate", est ? `Revision ${est.revision}` : <Unavailable key="e" reason="No final estimate revision" />],
+                    ["Estimate bid price", est?.bidPrice ? formatMoney(est.bidPrice, est.currency) : "—"],
+                    ["Estimate total cost", est?.totalCost ? formatMoney(est.totalCost, est.currency) : "—"],
+                  ]} />
+                </Card>
+              );
+            })()}
+            {p.companyProjectId && <HandoverReceiptsCard actor={actor} department="FINANCE" companyProjectId={p.companyProjectId} path={base} />}
             <Card title="Record"><DefinitionList items={[["Created", fmtDateTime(p.createdAt)], ["By", who(p.createdById)], ["Last change", fmtDateTime(p.updatedAt)]]} /></Card>
           </div>
         </div>
@@ -257,7 +277,7 @@ export default async function FinProjectPage({ params, searchParams }: { params:
           <Card title="Change orders" subtitle="Only approved change orders change the revised contract value." padded={false}>
             {p.changeOrders.length === 0 ? <div className="p-5"><EmptyState title="No change orders" /></div> : (
               <table className="table-base">
-                <thead><tr><th>#</th><th>Title</th><th className="text-end">Amount</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>#</th><th>Title</th><th className="text-end">Amount</th><th>Status</th><th>Operations</th><th /></tr></thead>
                 <tbody>
                   {p.changeOrders.map((co) => (
                     <tr key={co.id}>
@@ -265,6 +285,17 @@ export default async function FinProjectPage({ params, searchParams }: { params:
                       <td>{co.title}{co.clientReference && <span className="ms-2 text-xs text-slate-500">({co.clientReference})</span>}{co.description && <span className="block text-xs text-slate-500">{co.description}</span>}{co.operationalScope && <span className="block text-xs text-teal-700">Operational scope: {co.operationalScope}</span>}</td>
                       <td className="text-end"><Amt v={co.amount as never} c={c} /></td>
                       <td><StatusBadge status={co.status} />{co.statusReason && <span className="block text-xs text-slate-500">{co.statusReason}</span>}{co.decidedAt && <span className="block text-xs text-slate-500">{fmtDate(co.decidedAt)} · {who(co.decidedById)}</span>}</td>
+                      <td className="text-xs">
+                        {co.status !== "APPROVED" ? "—" : (
+                          <>
+                            <StatusBadge status={co.opsTransferStatus ?? "NOT_SENT"} label={CO_TRANSFER_LABEL[co.opsTransferStatus ?? "NOT_SENT"] ?? co.opsTransferStatus ?? ""} />
+                            {co.opsTransferredAt && <span className="block text-slate-500">{fmtDate(co.opsTransferredAt)}</span>}
+                            {can(actor, "finance.edit") && co.opsTransferStatus !== "SENT" && co.opsTransferStatus !== "QUEUED" && (
+                              <span className="mt-1 block"><ConfirmAction action={A.sendChangeOrderToOpsAction} label="Send scope to Operations" confirmText={`Send the operational scope of CO-${co.number} to Operations? Only the title, description and scope are sent — never amounts.`} fields={{ changeOrderId: co.id, projectId: id }} /></span>
+                            )}
+                          </>
+                        )}
+                      </td>
                       <td className="text-end">
                         {open && can(actor, "finance.budget.approve") && co.status === "DRAFT" && (
                           <span className="inline-flex gap-1">

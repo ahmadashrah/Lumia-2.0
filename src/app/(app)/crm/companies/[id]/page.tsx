@@ -4,6 +4,9 @@ import { requirePagePermission } from "@/lib/server/guards";
 import { pageData } from "@/lib/server/page";
 import { getCompany } from "@/modules/crm/companies";
 import { mergeHistory } from "@/modules/crm/merge";
+import { awardRegistrationsForCompany } from "@/modules/crm/awards";
+import { formatMoney } from "@/lib/money";
+import { HandoverReceiptsCard } from "../../../handover-receipts";
 import { invoicesForCompany, projectsForCompany, tendersForCompany } from "@/modules/crm/related";
 import { can } from "@/modules/platform/permissions/check";
 import { Badge, Card, DefinitionList, EmptyState, LinkButton, PageHeader, StatusBadge, Tabs, fmtDate, fmtDateTime } from "@/components/ui";
@@ -25,10 +28,11 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
   const base = `/crm/companies/${id}`;
   const current = c.employments.filter((e) => e.current && e.contact.status !== "MERGED");
   const former = c.employments.filter((e) => !e.current && e.contact.status !== "MERGED");
-  const [projects, tenders, invoices, merges] = await Promise.all([
+  const [projects, tenders, invoices, awards, merges] = await Promise.all([
     tab === "projects" ? pageData(() => projectsForCompany(actor, id)) : Promise.resolve(null),
     tab === "tenders" ? pageData(() => tendersForCompany(actor, id)) : Promise.resolve(null),
     tab === "invoices" ? pageData(() => invoicesForCompany(actor, id)) : Promise.resolve(null),
+    tab === "awards" ? pageData(() => awardRegistrationsForCompany(actor, id)) : Promise.resolve(null),
     pageData(() => mergeHistory(actor, id)),
   ]);
   return (
@@ -59,6 +63,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           { key: "projects", label: "Projects", href: `${base}?tab=projects` },
           { key: "tenders", label: "Tenders", href: `${base}?tab=tenders` },
           { key: "invoices", label: "Invoices", href: `${base}?tab=invoices` },
+          { key: "awards", label: "Awards", href: `${base}?tab=awards` },
         ]}
       />
       {tab === "overview" && (
@@ -131,6 +136,28 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
       {tab === "projects" && <ProjectsCard projects={projects} />}
       {tab === "tenders" && <TendersCard tenders={tenders} />}
       {tab === "invoices" && <InvoicesCard invoices={invoices} linkable={can(actor, "finance.read")} />}
+      {tab === "awards" && (
+        <div className="space-y-6">
+          <Card title="Awarded projects" subtitle="Registered by the Tender award handover." padded={false}>
+            {!awards || awards.length === 0 ? <div className="p-5"><EmptyState title="No awards registered" /></div> : (
+              <table className="table-base">
+                <thead><tr><th>Project</th><th>Reference</th><th className="text-end">Awarded value</th><th>Awarded</th></tr></thead>
+                <tbody>
+                  {awards.map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.projectName}<span className="block font-mono text-xs text-slate-500">{a.tenderCode}</span></td>
+                      <td className="font-mono text-xs">{a.companyReference ?? "—"}</td>
+                      <td className="text-end">{formatMoney(a.awardedValue, a.currency)}</td>
+                      <td className="text-sm">{fmtDate(a.awardedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+          <HandoverReceiptsCard actor={actor} department="CRM" clientCompanyId={id} path={`${base}?tab=awards`} />
+        </div>
+      )}
     </>
   );
 }

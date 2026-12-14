@@ -63,3 +63,15 @@ export async function opsSearch(actor: Actor, q: string) {
     take: 15,
   });
 }
+
+/** C → A / D → A receivers (integration layer only). */
+export { receiveAwardProject, receiveHandoverDocuments, receiveScopeChange, opsProjectForCompanyProject, findSimilarOpsProjects } from "./handover";
+
+/** C → A: OPS project lookup for associating an award with an existing project (basic fields only). */
+export async function opsSearchBasic(q: string) {
+  await assertIntegrationEnabled("integration.c_a.handover");
+  const term = q.trim();
+  if (term.length < 2) return [];
+  const rows = await db.opsProject.findMany({ where: { OR: [{ name: { contains: term, mode: "insensitive" } }, { code: { contains: term, mode: "insensitive" } }] }, select: { id: true, code: true, name: true, status: true, companyReference: true }, take: 15, orderBy: { createdAt: "desc" } });
+  return rows.map((r) => ({ id: r.id, label: `${r.code} — ${r.name}${r.companyReference ? ` (${r.companyReference})` : ""}`, status: r.status, hasReference: !!r.companyReference }));
+}

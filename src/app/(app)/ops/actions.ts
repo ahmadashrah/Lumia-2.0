@@ -14,6 +14,7 @@ import { addScore, reverseScore } from "@/modules/ops/scores";
 import { setProjectClient, addProjectContact, removeProjectContact, lookupCrmCompanies, lookupCrmContacts } from "@/modules/ops/contacts";
 import type { OpsProjectStatus } from "@prisma/client";
 import { validation } from "@/lib/errors";
+import { acknowledgeScopeChange } from "@/modules/ops/handover";
 
 const s = (fd: FormData, k: string) => {
   const v = fd.get(k);
@@ -314,4 +315,12 @@ export async function opsCompanyLookupAction(q: string) {
 
 export async function opsContactLookupAction(q: string) {
   return withActor(async (actor) => (await lookupCrmContacts(actor, q)).map((c) => ({ id: c.id, label: c.name, sub: [c.position, c.companyName].filter(Boolean).join(" · ") })));
+}
+
+export async function acknowledgeScopeChangeAction(_p: ActionResult | null, fd: FormData) {
+  return withActor(async (actor) => {
+    await acknowledgeScopeChange(actor, String(fd.get("id") ?? ""));
+    revalidatePath(`/ops/projects/${String(fd.get("projectId") ?? "")}`);
+    return null;
+  }, "Scope change acknowledged.");
 }

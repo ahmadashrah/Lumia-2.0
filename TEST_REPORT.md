@@ -108,3 +108,22 @@ Mandatory scenarios covered in Phase 5: duplicate supplier invoices ✅, split a
 3. Leaving an expense's Tax field empty made the server reject the document ("enter an amount") — the editor now sends 0 for an empty tax (found by E2E).
 4. Field error lists repeated the field name ("Tax: Tax: …") — the prefix is omitted when the message already names the field.
 5. A zero "approved deductions" figure was shown in red (negative zero) — now displayed unsigned.
+
+## Phase 6 — 2026-12-14
+Commands: `npx vitest run`, `npx tsc --noEmit`, `npx eslint src scripts`, `npx next build`, `npm run worker -- --once`, `npx tsx --env-file=.env e2e/fixture-phase6.ts` then `node e2e/smoke-phase6-handover.mjs` (desktop, CEO).
+
+| Suite | Result |
+|---|---|
+| tests/handover.test.ts (10) | ✅ pass |
+| Earlier suites (92) | ✅ pass |
+| **Total** | **102 / 102 passed** |
+| Typecheck / Lint / Build | ✅ clean |
+| Worker single cycle (`--once`) | ✅ runs and reports an empty cycle |
+| E2E handover smoke | ✅ 38/38: sandbox notice; sandbox provider created + activated; SMTP without host/password rejected; automation register; notification recipients; award started from a Submitted tender; readiness blocks confirmation; client PO upload; 2 documents selectable; duplicate check; confirmation without the explicit checkbox rejected; reference AP-2026-0003; automations OFF → 5 operations waiting; each run manually, Finance first, all delivered; OPS project with reference in Pending Setup, receipts shown and acknowledged, drawing transferred; Finance project with reference, value 98,500.50, award snapshot and client PO; CRM award registration; awards list; manual jobs + job detail; notification email recorded as SENT through the sandbox; tender links to the award; 5 new pages render; 0 console errors |
+
+Mandatory scenarios covered by tests/handover.test.ts: missing award documents ✅; unauthorized award ✅; full handover with automations ON executed exactly once (duplicate event replay creates nothing) ✅; no assignments or budgets created ✅; manual partial handover in any order with automations OFF ✅; integration OFF refuses the manual run ✅; jobs suspended by an integration switch and by the emergency shutdown are not replayed, then resumed/cancelled ✅; concurrent confirmations (one wins) ✅; award cancellation keeps history ✅; overlapping awards require a reason ✅; uncertain message never resent until reconciled ✅; bounded message retries ✅; no provider → failed ✅; provider secret encrypted and never returned ✅; reminders OFF skipped / ON sent once / stale skipped ✅; D → A scope transfer manual and automated without amounts ✅.
+
+### Defects found and fixed in Phase 6
+1. A reminder queued as a message in one worker cycle was not sent in the same cycle because every step shared one timestamp — each step now reads the clock itself.
+2. Award documents showed only Preview/Download buttons without their name — the title is now shown (found by E2E).
+3. The award page looked up a cancelled award by listing all awards — replaced by a direct "latest award for this tender" query.

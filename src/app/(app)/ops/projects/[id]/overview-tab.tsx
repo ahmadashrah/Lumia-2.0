@@ -4,7 +4,8 @@ import { listActiveUsersBasic } from "@/modules/platform/users/service";
 import { toDateOnlyString } from "@/lib/dates";
 import { Card, DefinitionList, Badge, fmtDate } from "@/components/ui";
 import { ActionForm, SubmitButton, ConfirmAction } from "@/components/client/action-form";
-import { updateProjectAction, setProjectStatusAction, upsertSiteAction, setSiteActiveAction, addMemberAction, removeMemberAction } from "../../actions";
+import { updateProjectAction, setProjectStatusAction, upsertSiteAction, setSiteActiveAction, addMemberAction, removeMemberAction, acknowledgeScopeChangeAction } from "../../actions";
+import { HandoverReceiptsCard } from "../../../handover-receipts";
 import { ProjectContactsCard } from "./contacts-card";
 
 type Project = Awaited<ReturnType<typeof getProject>>;
@@ -105,10 +106,24 @@ export async function OverviewTab({ actor, project, manage }: { actor: Actor; pr
           )}
         </Card>
         <ProjectContactsCard actor={actor} project={project} manage={manage} />
+        {project.companyProjectId && <HandoverReceiptsCard actor={actor} department="OPS" companyProjectId={project.companyProjectId} path={`/ops/projects/${project.id}`} />}
         {project.scopeChanges.length > 0 && (
-          <Card title="Approved scope changes (from Finance)">
-            <ul className="space-y-2 text-sm">
-              {project.scopeChanges.map((c) => <li key={c.id}><span className="font-medium">{c.title}</span><p className="text-slate-600 dark:text-slate-300">{c.description}</p><p className="text-xs text-slate-400">Approved {fmtDate(c.approvedAt)}</p></li>)}
+          <Card title="Approved scope changes (from Finance)" subtitle="Scope only — Finance keeps all amounts.">
+            <ul className="space-y-3 text-sm">
+              {project.scopeChanges.map((c) => (
+                <li key={c.id}>
+                  <span className="font-medium">{c.reference ? <span className="mr-1 font-mono text-xs">{c.reference}</span> : null}{c.title}</span>
+                  <p className="text-slate-600 dark:text-slate-300">{c.description}</p>
+                  <p className="text-xs text-slate-400">Approved {fmtDate(c.approvedAt)}{c.acknowledgedAt ? ` · acknowledged ${fmtDate(c.acknowledgedAt)}` : ""}</p>
+                  {!c.acknowledgedAt && manage && (
+                    <ActionForm action={acknowledgeScopeChangeAction} className="mt-1">
+                      <input type="hidden" name="id" value={c.id} />
+                      <input type="hidden" name="projectId" value={project.id} />
+                      <SubmitButton size="sm" variant="secondary">Acknowledge</SubmitButton>
+                    </ActionForm>
+                  )}
+                </li>
+              ))}
             </ul>
           </Card>
         )}

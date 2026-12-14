@@ -104,7 +104,7 @@ export function Badge({ children, tone = "gray", className }: { children: ReactN
 
 const STATUS_TONES: Record<string, BadgeTone> = {
   ACTIVE: "green", SUCCESS: "green", SUCCEEDED: "green", CLEAN: "green", PUBLISHED: "green", SUBMITTED: "blue", APPROVED: "green", WON: "green", PAID: "green", COMPLETED: "green", DELIVERED: "green", ACKNOWLEDGED: "green", OPEN: "blue",
-  PENDING: "amber", PENDING_SETUP: "amber", DRAFT: "gray", UNSCANNED: "amber", IN_PROGRESS: "blue", RUNNING: "blue", QUEUED: "gray", SCHEDULED: "gray", PARTIALLY_PAID: "amber", PENDING_APPROVAL: "amber", ON_HOLD: "amber", UNCERTAIN: "amber", SUSPENDED: "amber", SENT_FOR_APPROVAL: "amber",
+  PENDING: "amber", PENDING_SETUP: "amber", WAITING_MANUAL: "amber", SKIPPED: "gray", SENT: "green", SENDING: "blue", NOT_SENT: "amber", CONFIRMED: "green", DRAFT: "gray", UNSCANNED: "amber", IN_PROGRESS: "blue", RUNNING: "blue", QUEUED: "gray", SCHEDULED: "gray", PARTIALLY_PAID: "amber", PENDING_APPROVAL: "amber", ON_HOLD: "amber", UNCERTAIN: "amber", SUSPENDED: "amber", SENT_FOR_APPROVAL: "amber",
   FAILED: "red", DENIED: "red", FAILURE: "red", TERMINATED: "red", INFECTED: "red", REJECTED: "red", LOST: "red", CANCELLED: "gray", DECLINED: "gray", ARCHIVED: "gray", CLOSED: "gray", OVERDUE: "red", VOID: "gray", SUPERSEDED: "gray", REVERSED: "gray",
 };
 export function StatusBadge({ status, label }: { status: string; label?: string }) {

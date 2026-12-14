@@ -5,6 +5,11 @@ import { notFound, validation } from "@/lib/errors";
 import type { Actor } from "@/modules/platform/context";
 import { recordAudit } from "@/modules/platform/audit/service";
 import { getUsersBasic } from "@/modules/platform/users/service";
+import { automationActor } from "@/modules/platform/context";
+import { checkAutomationGate } from "@/modules/platform/switches/service";
+import { queueMessage } from "@/modules/platform/messages/service";
+import { automationVersion } from "@/modules/platform/automations/register";
+import { formatInZone } from "@/lib/zoned-time";
 import { tenderGuard } from "./access";
 
 /**
@@ -108,4 +113,60 @@ export async function upsertRule(actor: Actor, ruleId: string | null, input: z.i
     },
     { timeout: 60_000 },
   );
+}
+
+// ─────────────── Delivery (worker) ───────────────
+
+const REMINDER_AUTOMATION = "automation.tender.deadline_reminders";
+/** A reminder that is more than this late (worker down, switch off at due time) is skipped, never sent late in bulk. */
+export const STALE_REMINDER_MS = 6 * 60 * 60_000;
+
+/**
+ * Worker step: turn due reminders into outbound messages (outbox), in one transaction per reminder.
+ * The automation gate is checked at due time; reminders that fall due while it is closed are SKIPPED, so turning the
+ * switch back on never replays a backlog silently.
+ */
+export async function dispatchDueReminders(now = new Date()) {
+  const due = await db.tdrReminder.findMany({ where: { status: "SCHEDULED", dueAt: { lte: now } }, include: { tender: { include: { opportunity: true } } }, orderBy: { dueAt: "asc" }, take: 200 });
+  if (!due.length) return { queued: 0, skipped: 0, failed: 0 };
+  const gate = await checkAutomationGate(REMINDER_AUTOMATION);
+  const users = await getUsersBasic([...new Set(due.map((r) => r.recipientUserId))]);
+  const actor = automationActor(REMINDER_AUTOMATION, automationVersion(REMINDER_AUTOMATION));
+  let queued = 0, skipped = 0, failed = 0;
+  for (const r of due) {
+    const u = users.find((x) => x.id === r.recipientUserId);
+    const skip = !gate.allowed ? `Not sent: ${gate.reason}` : now.getTime() - r.dueAt.getTime() > STALE_REMINDER_MS ? "Not sent: more than 6 hours late (worker was not running at the due time)." : !SUBMISSION_ACTIVE.includes(r.tender.status) ? `Tender ${r.tender.status.toLowerCase()}` : null;
+    const to = r.channel === "SMS" ? u?.phone : u?.email;
+    await db.$transaction(async (tx) => {
+      const fresh = await tx.tdrReminder.updateMany({ where: { id: r.id, status: "SCHEDULED" }, data: { lastAttemptAt: now } });
+      if (!fresh.count) return;
+      if (skip) {
+        await tx.tdrReminder.update({ where: { id: r.id }, data: { status: "SKIPPED", statusReason: skip } });
+        skipped++;
+        return;
+      }
+      if (!u || u.status !== "ACTIVE" || !to) {
+        await tx.tdrReminder.update({ where: { id: r.id }, data: { status: "FAILED", statusReason: !u || u.status !== "ACTIVE" ? "Recipient is no longer active." : `Recipient has no ${r.channel === "SMS" ? "mobile number" : "email address"}.` } });
+        failed++;
+        return;
+      }
+      const local = formatInZone(r.tender.closingAt, r.tender.closingTimezone);
+      const what = r.kind === "SITE_VISIT" ? `Site visit: ${r.tender.siteVisitAt ? formatInZone(r.tender.siteVisitAt, r.tender.closingTimezone) : "see LUMIA"}` : `Closing: ${local} (${r.tender.closingTimezone})`;
+      const { message } = await queueMessage(tx, {
+        idempotencyKey: `tdr-reminder:${r.id}`, correlationId: actor.correlationId, channel: r.channel === "SMS" ? "SMS" : "EMAIL", automationKey: REMINDER_AUTOMATION, toUserId: u.id, toAddress: to,
+        subject: `Tender reminder: ${r.tender.code} ${r.tender.opportunity.projectName}`,
+        body: `Reminder for ${u.name}: ${r.tender.code} — ${r.tender.opportunity.projectName}. ${what}. Open LUMIA for details.`,
+        source: { module: "tender", type: "TdrReminder", id: r.id },
+      });
+      await tx.tdrReminder.update({ where: { id: r.id }, data: { status: "QUEUED", providerRef: message.id, attempts: { increment: 1 } } });
+      queued++;
+    });
+  }
+  if (queued || skipped || failed) await recordAudit(db, actor, { module: "tender", action: "reminders.dispatch", entityType: "TdrReminder", after: { queued, skipped, failed }, result: "SUCCESS" });
+  return { queued, skipped, failed };
+}
+
+/** Mirror of the outbound message state (called by the integration layer after sending / reconciliation). */
+export async function recordReminderDelivery(reminderId: string, status: "SENT" | "FAILED" | "UNCERTAIN" | "QUEUED" | "SKIPPED", detail?: string | null) {
+  await db.tdrReminder.updateMany({ where: { id: reminderId, status: { in: ["QUEUED", "UNCERTAIN", "FAILED"] } }, data: { status, statusReason: detail?.slice(0, 500) ?? null } });
 }

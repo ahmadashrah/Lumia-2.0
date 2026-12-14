@@ -14,6 +14,9 @@ import { FileLink } from "@/components/file-link";
 import { ActionForm, ConfirmAction, SubmitButton } from "@/components/client/action-form";
 import { archiveDocumentAction, createRevisionAction, setStatusAction, updateTenderAction, uploadDocumentsAction } from "../actions";
 import { TenderFields, dateInput } from "../tender-form";
+import { activeAwardForTender } from "@/modules/tender/awards";
+import { startAwardAction } from "../award-actions";
+import { AWARD_STATUS_LABEL } from "../handover-labels";
 
 export default async function TenderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const actor = await requirePagePermission("tender.read", "tender");
@@ -28,6 +31,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
     tab === "reminders" ? pageData(() => listReminders(actor, id)) : Promise.resolve([]),
     isSwitchOn("automation.tender.deadline_reminders"),
   ]);
+  const award = tab === "overview" ? await pageData(() => activeAwardForTender(actor, id)) : null;
   const person = (uid: string | null) => (uid ? (t.people.find((p) => p.id === uid)?.name ?? "Unknown") : null);
   const msLeft = t.closingAt.getTime() - new Date().getTime();
   const transitions = can(actor, "tender.edit") ? allowedTransitions(t.status).filter((s) => s !== "WON") : [];
@@ -97,6 +101,27 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
             {t.crmAvailable && (t.company || t.contact) && (
               <Card title="Client contact">
                 <DefinitionList items={[["Company", t.company ? <Link className="hover:underline" href={`/crm/companies/${t.company.id}`}>{t.company.name}</Link> : "—"], ["Estimator", t.contact ? <Link className="hover:underline" href={`/crm/contacts/${t.contact.id}`}>{t.contact.name}</Link> : "—"], ["Email", t.contact?.email ?? "—"], ["Phone", t.contact?.phone ?? "—"]]} />
+              </Card>
+            )}
+            {award && (award.latest || (t.status === "SUBMITTED" && can(actor, "tender.award"))) && (
+              <Card title="Award & handover">
+                {award.latest ? (
+                  <div className="space-y-2 text-sm">
+                    <p>
+                      Latest award: <StatusBadge status={award.latest.status} label={AWARD_STATUS_LABEL[award.latest.status]} />
+                      {award.latest.companyReference && <span className="ml-2 font-mono text-xs">{award.latest.companyReference}</span>}
+                    </p>
+                    {award.count > 1 && <p className="text-xs text-slate-500">{award.count} award records (including cancelled).</p>}
+                    <Link className="text-blue-700 hover:underline dark:text-blue-300" href={`${base}/award`}>Open award &amp; handover</Link>
+                  </div>
+                ) : null}
+                {!award.active && t.status === "SUBMITTED" && can(actor, "tender.award") && (
+                  <ActionForm action={startAwardAction} className="mt-3 space-y-2">
+                    <input type="hidden" name="tenderId" value={id} />
+                    <p className="text-sm text-slate-600 dark:text-slate-300">Record that this tender was awarded. Nothing is handed over until you confirm the award.</p>
+                    <SubmitButton>Start award</SubmitButton>
+                  </ActionForm>
+                )}
               </Card>
             )}
             {transitions.length > 0 && (

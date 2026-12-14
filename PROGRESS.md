@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: **Phase 6 — Handovers, integrations, providers, reminders** (next)
+Current phase: **Phase 7 — AI report writer & CEO Command Centre** (next)
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -9,8 +9,8 @@ Current phase: **Phase 6 — Handovers, integrations, providers, reminders** (ne
 | 3 | CRM | ✅ Complete |
 | 4 | Tender & Estimating | ✅ Complete |
 | 5 | Finance | ✅ Complete |
-| 6 | Handovers, integrations, providers, reminders, recovery | ⏳ Next |
-| 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | Pending |
+| 6 | Handovers, integrations, providers, reminders, recovery | ✅ Complete |
+| 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | ⏳ Next |
 | 8 | Testing, mobile, hardening, backup restore, deployment docs | Pending |
 
 ## Phase 1 — completed
@@ -62,6 +62,16 @@ Current phase: **Phase 6 — Handovers, integrations, providers, reminders** (ne
 - UI: Finance dashboard, projects list/new/workspace (summary, budget, POs, actual costs, change orders, invoices & payments, documents), internal POs, expenses list/new/detail, receivables, periods, settings (overhead categories, approval limits).
 - D → B: CRM company "Invoices" tab (read-only; unavailable when Finance or the switch is OFF). Global search includes financial projects. Finance files served through the private file route with Finance access rules.
 
+## Phase 6 — completed
+- Schema + migrations `phase6_handover` (with a partial unique index: one active award per tender) and `tdr_reminder_queued`: integration jobs + events, outbound messages, providers, automation settings, awards, award documents, handover operations, CRM award registrations, change-order transfer state, OPS scope-change references.
+- Platform: job runner (idempotent enqueue in the business transaction, atomic claim, gate re-check, suspend/fail/retry with bounded backoff, resume/retry/cancel with audit), outbound messages (sandbox/SMTP/Zoho/Twilio adapters, SENT/REJECTED/UNCERTAIN, reconciliation), providers (CEO-only, encrypted write-only secrets, connection test, one active per channel), automation register with versions, CEO-configured recipients, background worker (`npm run worker`).
+- Award workflow (Tender → Awards & handovers): documents, details, document selection + optional association with an existing OPS project, duplicate/overlap check with written override, explicit confirmation → permanent reference, tender Won, five tracked handover operations (automated when ON, manual otherwise, any order, idempotent receivers), award cancellation with history.
+- Receivers: OPS project + site in Pending Setup and document transfer; CRM award registration; Finance project in Setup with client PO and award snapshot; designated-personnel notifications. Receipt acknowledgement on OPS project, Finance project and CRM company screens.
+- D → A: approved change-order scope sent to Operations (automation or manual button), amounts never transferred; OPS acknowledges.
+- Reminder sending: due reminders become outbound messages (gate, stale > 6 h skipped, inactive recipients failed); delivery status mirrored on the reminder.
+- Admin: Integration jobs (+ detail, resume/retry/cancel, process queue now), Outbound messages (reconcile/retry/resume/cancel), Providers, Automation register (switch state, version, history, recipients).
+
 ## Outstanding / carried forward
-- Award workflow, handover, reminder sending worker and providers — Phase 6. Creating a CRM contact from the tender screen (interface exists; UI deferred to Phase 6 handover work).
+- Creating a CRM contact from the tender screen (interface exists; UI not yet built).
+- Real email/SMS credentials (DECISIONS D-49).
 - Client reports (AI writer) — Phase 7.

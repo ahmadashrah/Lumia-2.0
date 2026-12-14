@@ -9,11 +9,11 @@ Every interface lives in the owning module's `src/modules/<m>/interface.ts`, che
 | integration.b_c.client_lookup | B → C | Company/contact search results (id, names, email, phone, address) | `crm/interface.searchCompanies`, `searchContacts` (with `integration.b_c.client_lookup`) — implemented Phase 3, used by Tender (`tender/tenders.lookupClientCompanies/Contacts`) since Phase 4 |
 | integration.b_c.contact_create | C → B | Create a CRM contact (name, company, position, email, phone, role) by a user who also holds `crm.edit` | `crm/interface.createContactFromTender` — implemented Phase 3 |
 | integration.b_c.award_info | C → B | Tender references, estimate totals, award status/value for a company/contact (read-only) | `tender/interface.listTendersForCompanies` via `crm/related.tendersForCompany` — implemented Phase 4 (company pages; returns unavailable when OFF) |
-| integration.c_a.handover | C → A | Create/associate OPS project + site (Pending Setup), transfer selected approved documents | `ops/interface.receiveHandoverProject`, `receiveHandoverDocument` |
-| integration.c_b.award_registration | C → B | Award registration (company, contacts, project name, reference, awarded value) | `crm/interface.registerAward` |
-| integration.c_d.award | C → D | Confirmed award: reference, client, project, address, contract value + currency, awarded estimate summary, client PO number + document IDs | `finance/interface.receiveAward` |
+| integration.c_a.handover | C → A | Create/associate OPS project + site (Pending Setup), transfer selected approved documents | `ops/interface.receiveAwardProject`, `receiveHandoverDocuments` — ✅ Phase 6 (idempotent by source tender / company reference / source document version) |
+| integration.c_b.award_registration | C → B | Award registration (company, contacts, project name, reference, awarded value) | `crm/interface.registerAward` — ✅ Phase 6 (idempotent by source key; follows CRM merges) |
+| integration.c_d.award | C → D | Confirmed award: reference, client, project, address, contract value + currency, awarded estimate summary, client PO number + document IDs | `finance/interface.receiveAward` — ✅ Phase 6 (financial project in Setup + client PO with source AWARD; idempotent) |
 | integration.d_b.financial_refs | D → B | Invoice number, date, total, status, balance for a company (read-only) | `finance/interface.listInvoiceRefsForCompanies` — ✅ Phase 5 (CRM company "Invoices" tab; unavailable when Finance or the switch is OFF) |
-| integration.d_a.change_orders | D → A | Approved scope change: reference, title, description, scope text, approved date (no monetary values) | `ops/interface.receiveScopeChange` |
+| integration.d_a.change_orders | D → A | Approved scope change: reference, title, description, scope text, approved date (no monetary values) | `ops/interface.receiveScopeChange` — ✅ Phase 6 (manual “Send scope to Operations” or the automation; never carries amounts; OPS acknowledges) |
 | integration.dashboard.summaries | A/B/C/D → CEO | Aggregated read-only summaries | each module's `interface.getDashboardSummary` |
 
 ## Automations (all default OFF) — register: `src/modules/platform/automations/register.ts`
@@ -26,22 +26,37 @@ Every interface lives in the owning module's `src/modules/<m>/interface.ts`, che
 | automation.handover.finance_delivery | Handover confirmed | Deliver award to Finance | System D |
 | automation.handover.notifications | Handover confirmed | Notify designated ops & finance personnel | Email/SMS |
 | automation.finance.change_order_transfer | Change order approved with "operational scope" | Send scope change to OPS | System A |
-| automation.system.failure_notifications | An automation job FAILED | Notify users with `platform.jobs.manage` + CEO | Email |
+| automation.system.failure_notifications | An integration job FAILED, or a message FAILED / UNCERTAIN | Notify the recipients the CEO configured in Admin → Automations (none by default) | Email |
 
 Execution rules:
 - Gate: global emergency shutdown OFF ∧ automation switch ON ∧ required modules ON — checked at enqueue **and** again immediately before execution.
 - Blocked jobs become `SUSPENDED` (with reason). They are never auto-replayed; a user with `platform.jobs.manage` resumes or cancels them.
-- Bounded retries: 5 attempts, exponential backoff (1, 2, 4, 8 min) then `FAILED` → manual recovery.
+- Bounded retries: automated jobs 5 attempts with exponential backoff (1, 2, 4, 8 min, capped at 60 min) then `FAILED` → manual recovery. Manual runs get exactly 1 attempt; “Retry once” adds exactly one more. Permanent errors (validation, business rule, conflict, not found, forbidden) fail immediately.
 - Idempotency: every job has a unique idempotency key; receivers enforce unique source keys.
-- Email/SMS: uncertain outcomes (`UNCERTAIN`) require reconciliation before any resend.
+- Email/SMS: max 3 attempts for retryable rejections; uncertain outcomes (`UNCERTAIN`, incl. a send interrupted for > 10 min) are never resent automatically and require reconciliation (delivered / not delivered → one more attempt) in Admin → Messages.
+- The worker (`npm run worker`, or “Process queue now” in Admin → Integration jobs) runs: due reminders → due jobs → due messages → mirror message outcomes to their source records → failure notices.
 - Handover steps may also be executed manually by an authorized user when the automation is OFF (DECISIONS D-10).
+
+## Award handover (C → A/B/D) — Phase 6
+Steps (Tender → Awards & handovers, permission `tender.award`, tender must be Submitted): 1 client PO / award documents (required) → 2 awarded value, currency, scope, client, address, client PO → 3 select drawings/specifications/addendums to transfer, optionally associate an existing OPS project → 4 duplicate check (similar OPS projects, overlapping confirmed awards; any match needs a written reason) → 5 explicit confirmation. On confirmation, in one transaction: permanent company reference allocated (AP-YYYY-NNNN), tender → Won, and one tracked operation per destination:
+
+| Operation | Receiving department | Automation | Receipt by |
+|---|---|---|---|
+| Operations project & site (Pending Setup; no assignments, no budgets) | OPS | automation.handover.ops_project | `ops.projects.manage` |
+| Approved documents | OPS | automation.handover.document_transfer | `ops.projects.manage` |
+| CRM award registration | CRM | automation.handover.crm_registration | `crm.edit` |
+| Financial project (Setup) + client PO | Finance | automation.handover.finance_delivery | `finance.edit` |
+| Notify designated personnel | Ops & Finance | automation.handover.notifications | — |
+
+Automation ON → job queued. Automation or integration OFF → `WAITING_MANUAL` (an authorized user runs it; order does not matter). Not applicable (no CRM company, no documents selected, no recipients) → `SKIPPED`. Each department acknowledges receipt on its own screen. Cancelling an award keeps its reference and every delivered record; pending operations are cancelled.
 
 ## Providers
 Configured by the CEO in Admin → Providers. Credentials encrypted (AES-256-GCM) and never returned to the browser.
 - Storage: local private directory or S3-compatible (env-configured).
 - Email: Zoho Mail (SMTP), generic SMTP, or Sandbox (records only).
 - SMS: Twilio (REST) or Sandbox.
-- AI: Anthropic Messages API (restricted report writer only) or Sandbox.
+- AI: Anthropic Messages API (restricted report writer only) or Sandbox — Phase 7.
+- Real Zoho/SMTP/Twilio credentials are not part of this build: the CEO enters them (encrypted, write-only) and uses “Test connection”. Until then messages go to the Sandbox provider.
 `LUMIA_FORCE_SANDBOX_PROVIDERS=true` forces sandbox providers in development and tests.
 
 ## Merged CRM records

@@ -31,7 +31,11 @@ export async function tenderSearch(actor: Actor, q: string) {
 
 /** File download authorization for tender documents. */
 export async function canAccessTenderFile(actor: Actor, fileId: string): Promise<boolean | null> {
-  const [v, est] = await Promise.all([db.tdrDocumentVersion.findFirst({ where: { fileId }, select: { id: true } }), db.tdrEstimateRevision.findFirst({ where: { documentId: fileId }, select: { id: true } })]);
-  if (!v && !est) return null;
+  const [v, est, award] = await Promise.all([db.tdrDocumentVersion.findFirst({ where: { fileId }, select: { id: true } }), db.tdrEstimateRevision.findFirst({ where: { documentId: fileId }, select: { id: true } }), db.tdrAwardDocument.findFirst({ where: { fileId }, select: { id: true } })]);
+  if (!v && !est && !award) return null;
   return (await isModuleEnabled("tender")) && canAny(actor, ["tender.read"]);
 }
+
+/** Award handover: integration-layer and receiving-department entry points. */
+export { recordHandoverOutcome, acknowledgeReceipt, handoverReceipts, handoverSummary, HANDOVER_META } from "./awards";
+export { dispatchDueReminders, recordReminderDelivery } from "./reminders";

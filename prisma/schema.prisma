@@ -240,6 +240,139 @@ model RetentionPolicy {
 
 // ───────────────────────────── SYSTEM A — OPERATIONS ─────────────────────────────
 
+// ───────────────────────────── Platform: integration jobs, messages, providers (Phase 6) ─────────────────────────────
+
+enum PlatJobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SUSPENDED
+  CANCELLED
+}
+
+/// Persistent integration job (transactional outbox). Created inside the business transaction; executed by the worker
+/// (automations) or immediately on an authorized user's request (manual). Receivers are idempotent by source key.
+model IntegrationJob {
+  id                String                @id @default(cuid())
+  kind              String
+  idempotencyKey    String                @unique
+  correlationId     String
+  /// null = manual execution requested by a user (D-10)
+  automationKey     String?
+  automationVersion String?
+  requestedById     String?
+  payload           Json
+  status            PlatJobStatus         @default(PENDING)
+  attempts          Int                   @default(0)
+  maxAttempts       Int                   @default(5)
+  nextRunAt         DateTime              @default(now())
+  lockedAt          DateTime?
+  lastError         String?
+  suspendedReason   String?
+  result            Json?
+  sourceModule      String
+  sourceType        String
+  sourceId          String
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  finishedAt        DateTime?
+  events            IntegrationJobEvent[]
+
+  @@index([status, nextRunAt])
+  @@index([sourceType, sourceId])
+  @@index([automationKey, createdAt])
+  @@map("plat_integration_job")
+}
+
+model IntegrationJobEvent {
+  id          String         @id @default(cuid())
+  jobId       String
+  job         IntegrationJob @relation(fields: [jobId], references: [id])
+  event       String
+  message     String?
+  actorUserId String?
+  at          DateTime       @default(now())
+
+  @@index([jobId])
+  @@map("plat_integration_job_event")
+}
+
+enum PlatMessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  UNCERTAIN
+  SUSPENDED
+  CANCELLED
+}
+
+/// Outbound email/SMS. UNCERTAIN (request may have reached the provider) is never retried automatically.
+model OutboundMessage {
+  id                String            @id @default(cuid())
+  idempotencyKey    String            @unique
+  correlationId     String
+  channel           String
+  automationKey     String?
+  toUserId          String?
+  toAddress         String
+  subject           String?
+  body              String
+  status            PlatMessageStatus @default(QUEUED)
+  attempts          Int               @default(0)
+  maxAttempts       Int               @default(3)
+  nextAttemptAt     DateTime          @default(now())
+  lockedAt          DateTime?
+  providerId        String?
+  providerKind      String?
+  providerMessageId String?
+  lastError         String?
+  sourceModule      String
+  sourceType        String
+  sourceId          String
+  sentAt            DateTime?
+  reconciledById    String?
+  reconciledAt      DateTime?
+  reconcileNote     String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([sourceType, sourceId])
+  @@map("plat_outbound_message")
+}
+
+/// Email/SMS provider configuration. Credentials are encrypted (AES-256-GCM) and never returned to the browser.
+model Provider {
+  id               String    @id @default(cuid())
+  name             String
+  kind             String
+  channel          String
+  config           Json      @default("{}")
+  secretEnc        String?
+  active           Boolean   @default(false)
+  lastCheckAt      DateTime?
+  lastCheckOk      Boolean?
+  lastCheckMessage String?
+  createdById      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  version          Int       @default(0)
+
+  @@map("plat_provider")
+}
+
+/// Automation settings that are company configuration (e.g. designated notification recipients). CEO-only.
+model AutomationSetting {
+  key         String   @id
+  value       Json
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  @@map("plat_automation_setting")
+}
+
 enum OpsProjectStatus {
   PENDING_SETUP
   ACTIVE
@@ -676,6 +809,8 @@ model OpsScopeChange {
   title            String
   description      String
   approvedAt       DateTime
+  /// Finance change-order reference shown to Operations (e.g. "CO-3").
+  reference        String?
   receivedAt       DateTime   @default(now())
   acknowledgedById String?
   acknowledgedAt   DateTime?
@@ -927,6 +1062,24 @@ model CrmDuplicateDismissal {
   @@map("crm_duplicate_dismissal")
 }
 
+/// Approved award information registered from System C (C → B). Read-only in CRM; idempotent by source key.
+model CrmAwardRegistration {
+  id               String   @id @default(cuid())
+  sourceKey        String   @unique
+  companyId        String
+  tenderId         String
+  tenderCode       String
+  projectName      String
+  companyReference String?
+  awardedValue     Decimal  @db.Decimal(18, 2)
+  currency         String
+  awardedAt        DateTime
+  registeredAt     DateTime @default(now())
+
+  @@index([companyId])
+  @@map("crm_award_registration")
+}
+
 // ───────────────────────── System C — Tender & Estimating (tdr_) ─────────────────────────
 
 enum TdrStatus {
@@ -967,6 +1120,7 @@ enum TdrLineCategory {
 
 enum TdrReminderStatus {
   SCHEDULED
+  QUEUED
   CANCELLED
   SENT
   FAILED
@@ -1044,6 +1198,7 @@ model TdrTender {
   estimates TdrEstimateRevision[]
   reminders TdrReminder[]
   statusLog TdrStatusChange[]
+  awards    TdrAward[]
 
   @@index([status, closingAt])
   @@index([clientCompanyId])
@@ -1187,6 +1342,116 @@ model TdrReminder {
   @@map("tdr_reminder")
 }
 
+enum TdrAwardStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+enum TdrHandoverKind {
+  OPS_PROJECT
+  DOCUMENT_TRANSFER
+  CRM_REGISTRATION
+  FINANCE_DELIVERY
+  NOTIFICATIONS
+}
+
+enum TdrHandoverStatus {
+  WAITING_MANUAL
+  QUEUED
+  SUCCEEDED
+  FAILED
+  SUSPENDED
+  SKIPPED
+  CANCELLED
+}
+
+/// Award workflow record. At most one non-cancelled award per tender (partial unique index). Cancelled awards are kept.
+model TdrAward {
+  id                      String                 @id @default(cuid())
+  tenderId                String
+  tender                  TdrTender              @relation(fields: [tenderId], references: [id])
+  status                  TdrAwardStatus         @default(DRAFT)
+  awardedValue            Decimal?               @db.Decimal(18, 2)
+  currency                String?
+  scope                   String?
+  clientCompanyId         String?
+  clientName              String?
+  siteName                String?
+  addressLine1            String?
+  addressLine2            String?
+  city                    String?
+  region                  String?
+  postalCode              String?
+  clientPoNumber          String?
+  clientPoDate            DateTime?              @db.Date
+  /// Tender document versions (drawings, specifications, addendums) approved for transfer to Operations.
+  selectedVersionIds      String[]
+  /// Existing OPS project to associate instead of creating a new one.
+  associateOpsProjectId   String?
+  duplicateCheck          Json?
+  duplicateCheckedAt      DateTime?
+  duplicateOverrideReason String?
+  confirmedById           String?
+  confirmedAt             DateTime?
+  companyProjectId        String?
+  companyReference        String?
+  cancelledById           String?
+  cancelledAt             DateTime?
+  cancelReason            String?
+  correlationId           String
+  createdById             String
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  version                 Int                    @default(0)
+  documents               TdrAwardDocument[]
+  operations              TdrHandoverOperation[]
+
+  @@index([tenderId])
+  @@index([status])
+  @@map("tdr_award")
+}
+
+model TdrAwardDocument {
+  id           String   @id @default(cuid())
+  awardId      String
+  award        TdrAward @relation(fields: [awardId], references: [id])
+  kind         String
+  title        String
+  fileId       String
+  uploadedById String
+  uploadedAt   DateTime @default(now())
+
+  @@index([awardId])
+  @@index([fileId])
+  @@map("tdr_award_document")
+}
+
+/// One independently tracked handover operation per award and kind, with departmental receipt acknowledgement.
+model TdrHandoverOperation {
+  id              String            @id @default(cuid())
+  awardId         String
+  award           TdrAward          @relation(fields: [awardId], references: [id])
+  kind            TdrHandoverKind
+  department      String
+  status          TdrHandoverStatus
+  statusReason    String?
+  jobId           String?
+  resultRef       String?
+  resultLabel     String?
+  completedAt     DateTime?
+  receiptRequired Boolean           @default(true)
+  receivedById    String?
+  receivedAt      DateTime?
+  receiptNote     String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@unique([awardId, kind])
+  @@index([status])
+  @@map("tdr_handover_operation")
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // System D — Finance (fin_). Internal cost control; not the statutory accounting system.
 // ════════════════════════════════════════════════════════════════════════════
@@ -1314,25 +1579,29 @@ model FinClientPo {
 }
 
 model FinChangeOrder {
-  id               String               @id @default(cuid())
-  projectId        String
-  project          FinProject           @relation(fields: [projectId], references: [id])
-  number           Int
-  title            String
-  description      String?
+  id                String               @id @default(cuid())
+  projectId         String
+  project           FinProject           @relation(fields: [projectId], references: [id])
+  number            Int
+  title             String
+  description       String?
   /// Signed: positive = addition, negative = deduction.
-  amount           Decimal              @db.Decimal(18, 2)
-  clientReference  String?
-  status           FinChangeOrderStatus @default(DRAFT)
-  statusReason     String?
+  amount            Decimal              @db.Decimal(18, 2)
+  clientReference   String?
+  status            FinChangeOrderStatus @default(DRAFT)
+  statusReason      String?
   /// Has operational scope that Operations must receive (D → A, Phase 6).
-  operationalScope String?
-  decidedById      String?
-  decidedAt        DateTime?
-  fileId           String?
-  createdById      String
-  createdAt        DateTime             @default(now())
-  version          Int                  @default(0)
+  operationalScope  String?
+  /// D → A transfer of the operational scope: NOT_SENT | QUEUED | SENT | FAILED | SUSPENDED (null = nothing to send)
+  opsTransferStatus String?
+  opsTransferJobId  String?
+  opsTransferredAt  DateTime?
+  decidedById       String?
+  decidedAt         DateTime?
+  fileId            String?
+  createdById       String
+  createdAt         DateTime             @default(now())
+  version           Int                  @default(0)
 
   @@unique([projectId, number])
   @@map("fin_change_order")

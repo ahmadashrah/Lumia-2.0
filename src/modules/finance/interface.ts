@@ -40,3 +40,6 @@ export async function canAccessFinanceFile(actor: Actor, fileId: string): Promis
   if (!hits.some((n) => n > 0)) return null;
   return (await isModuleEnabled("finance")) && can(actor, "finance.read");
 }
+
+/** C → D / D → A (integration layer only). */
+export { receiveAward, recordChangeOrderTransfer, CO_TRANSFER_KIND } from "./handover";
