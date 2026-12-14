@@ -10,7 +10,7 @@ import { can } from "@/modules/platform/permissions/check";
 import { recordAudit } from "@/modules/platform/audit/service";
 import { getUsersBasic, usersWithPermission } from "@/modules/platform/users/service";
 import { isSwitchOn } from "@/modules/platform/switches/service";
-import { getCompaniesBasic, getContactsBasic, searchCompanies, searchContacts } from "@/modules/crm/interface";
+import { getCompaniesBasic, getContactsBasic, searchCompanies, searchContacts, createContactFromTender } from "@/modules/crm/interface";
 import { tenderGuard } from "./access";
 import { recalculateReminders } from "./reminders";
 
@@ -324,5 +324,41 @@ export async function lookupOpportunities(actor: Actor, q: string) {
     include: { _count: { select: { tenders: true } } },
     orderBy: { createdAt: "desc" },
     take: 15,
+  });
+}
+
+
+const newClientContactInput = z.object({
+  firstName: z.string().trim().min(1, "Enter the first name").max(100),
+  lastName: z.string().trim().min(1, "Enter the last name").max(100),
+  position: z.string().trim().max(150).optional(),
+  email: z.string().trim().max(200).optional(),
+  phone: z.string().trim().max(60).optional(),
+  duplicateOverrideReason: z.string().trim().max(500).optional(),
+});
+
+/**
+ * C → B: create the client's estimator as a CRM contact (through CRM's interface, with the user's own crm.edit
+ * permission and the integration switch) and set it as this tender's client estimator.
+ */
+export async function addClientContactFromTender(actor: Actor, tenderId: string, expectedVersion: number, input: z.input<typeof newClientContactInput>) {
+  await tenderGuard(actor, "tender.edit", "tender.client_contact_create", { type: "TdrTender", id: tenderId });
+  const t = await db.tdrTender.findUnique({ where: { id: tenderId } });
+  if (!t) throw notFound("Tender");
+  if (!EDITABLE_STATUSES.includes(t.status)) throw rule(`A ${STATUS_LABEL[t.status].toLowerCase()} tender can no longer be edited.`);
+  if (!t.clientCompanyId) throw rule("Choose the client company first.");
+  if (t.version !== expectedVersion) throw conflict("This tender was changed by someone else. Reload and try again.");
+  const d = newClientContactInput.parse(input);
+  if (!d.email && !d.phone) throw validation("Enter an email address or a phone number.", { email: "Email or phone required" });
+  const contact = await createContactFromTender(actor, {
+    firstName: d.firstName, lastName: d.lastName, position: d.position || undefined, roles: ["ESTIMATOR"], companyId: t.clientCompanyId,
+    channels: [...(d.email ? [{ kind: "EMAIL" as const, value: d.email, isPrimary: true }] : []), ...(d.phone ? [{ kind: "PHONE" as const, value: d.phone, isPrimary: true }] : [])],
+    duplicateOverrideReason: d.duplicateOverrideReason || undefined,
+  });
+  return db.$transaction(async (tx) => {
+    const u = await tx.tdrTender.updateMany({ where: { id: tenderId, version: expectedVersion }, data: { clientContactId: contact.id, version: { increment: 1 } } });
+    if (!u.count) throw conflict("The contact was created in CRM, but the tender changed meanwhile. Select the new contact in the tender details.");
+    await recordAudit(tx, actor, { module: "tender", action: "tender.client_contact_set", entityType: "TdrTender", entityId: tenderId, before: { clientContactId: t.clientContactId }, after: { clientContactId: contact.id, createdInCrm: true }, result: "SUCCESS" });
+    return contact;
   });
 }

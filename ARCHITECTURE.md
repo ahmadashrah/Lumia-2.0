@@ -71,4 +71,8 @@ The only AI capability is `src/modules/platform/providers/ai.ts` (the only impor
 - Files: magic-byte allowlist, size limit, sanitized names, server-generated keys, private storage (local dir 0700/0600 or private S3 with SSE), malware scan with quarantine, download only through authorized route handlers.
 - Rate limiting in Postgres (works across instances). CSP, HSTS, frame-deny and nosniff headers.
 - Concurrency: transactions; atomic sequence allocation; unique constraints for idempotency; `version` columns for optimistic locking.
-- Backups: `scripts/backup.sh` (pg_dump custom format, encrypted with AES-256 via openssl, plus storage archive) and `scripts/restore.sh`; restoration is tested (TEST_REPORT.md).
+- Rate limiting in Postgres also covers every server action, photo uploads, file downloads, audit exports and AI drafting (per user, `platform/ratelimit.ts` LIMITS; D-58).
+- Startup configuration check (`src/lib/env.ts`, run by `src/instrumentation.ts` and the worker): production refuses missing/weak/reused/test keys; values are never logged.
+- Health probe `GET /api/health` (database reachability only).
+- Backups (Phase 8): `scripts/backup.sh` writes one AES-256 encrypted archive (pg_dump custom format + local file storage + manifest with checksums); `scripts/restore.sh` restores only into an empty database/directory and runs `scripts/verify-restore.ts` (migrations, audit row count, audit hash chain, append-only triggers, every file's SHA-256). Exercised on every test run (`tests/backup-restart.test.ts`).
+- Mobile: tables scroll inside their own box under 768 px; cards never widen the page; the field interface is mobile-first (Pixel 7 / 390 px verified, Arabic RTL).

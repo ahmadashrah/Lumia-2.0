@@ -18,6 +18,7 @@ Source of truth in code: `src/modules/platform/permissions/catalog.ts`. Checks a
 | Suspension | Immediate (all sessions revoked in the same transaction) |
 | Company lockdown | `security.company_lockdown` switch: every non-CEO session revoked and sign-in blocked |
 | Brute force | Rate limit per IP (30/5 min) and per email (10/15 min); 5 failures → 15-min lockout |
+| Usage limits (per user) | 300 actions/5 min; 120 photo uploads/10 min; 600 downloads/10 min; 10 audit exports/10 min; AI drafts 20/h per user and 100/h company-wide (D-58) |
 
 ## Permission catalogue
 | Key | Meaning | Eligible roles |
@@ -35,7 +36,7 @@ Source of truth in code: `src/modules/platform/permissions/catalog.ts`. Checks a
 | ops.scores.manage | Manual points | Executive, Manager |
 | ops.client_reports.prepare | Prepare client report emails | Executive, Manager |
 | ops.client_reports.send | Approve & send client reports | Executive, Manager |
-| ops.ai.use | Request AI rewrite (only if AI switch ON) | Executive, Manager |
+| ops.ai.use | Request AI drafts/rewrites — in addition to `ops.client_reports.prepare`, and only while the AI switch is ON (enforced since Phase 8) | Executive, Manager |
 | crm.read / crm.edit / crm.merge | View / edit / merge | read: office roles; edit+merge: Executive, Manager, C-Area |
 | tender.read / tender.edit | View / edit tenders | read: office roles; edit: Executive, Manager, Estimator |
 | tender.estimate.edit | Estimates & bid prices | Executive, Estimator |
@@ -51,4 +52,5 @@ Source of truth in code: `src/modules/platform/permissions/catalog.ts`. Checks a
 ## Approval rules
 - **Internal POs:** approver needs `finance.po.approve` **and** a CEO-configured approval limit ≥ PO total (per currency). Without configured limits only the CEO approves. Creator cannot approve their own PO.
 - **Client report emails:** approval binds to a hash of subject, body, recipients and attachments; any change invalidates approval.
+- **CRM contact from a tender:** needs `tender.edit` on the tender **and** the user's own `crm.edit`, with `integration.b_c.contact_create` ON; duplicates need a written reason.
 - **Switches:** CEO only, reason mandatory.

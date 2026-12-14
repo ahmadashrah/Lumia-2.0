@@ -48,14 +48,16 @@ bash scripts/create-test-db.sh
 ```bash
 npm test
 ```
-`npm run typecheck`, `npm run lint`, `npm run build`. Tests run against `lumia_test` (from `.env.test`) and never touch the development database.
+`npm run typecheck`, `npm run lint`, `npm run build`. Tests run against `lumia_test` (from `.env.test`) and never touch the development database; the backup test restores into a temporary database it creates and drops.
+
+Browser smoke tests (Playwright, against a running server and the local dev database) live in `e2e/`: each `fixture-*.ts` creates clearly-labelled sample data, and each `smoke-*.mjs` documents its arguments in its header.
 
 ## Configuration reference
 | Variable | Purpose |
 |---|---|
 | DATABASE_URL | PostgreSQL connection |
 | LUMIA_MASTER_KEY | 32-byte base64 key for AES-256-GCM secret encryption |
-| LUMIA_SESSION_SECRET | 32-byte base64 key for session token hashing |
+| LUMIA_SESSION_SECRET | Random secret (≥ 32 characters; e.g. 32 bytes base64) for session token hashing — different from the master key |
 | APP_URL | Public base URL (used in notification links) |
 | STORAGE_DRIVER | `local` (default) or `s3` |
 | STORAGE_LOCAL_DIR | Private directory for `local` storage (outside the web root) |
@@ -63,6 +65,8 @@ npm test
 | MALWARE_SCANNER | `none` or `clamav`; CLAMAV_HOST / CLAMAV_PORT |
 | LUMIA_FORCE_SANDBOX_PROVIDERS | `true` in dev/test: email/SMS/AI never leave the server |
 | TRUST_PROXY | `true` only behind a trusted reverse proxy (enables X-Forwarded-For) |
+| LUMIA_WORKER_INTERVAL_SECONDS | Worker cycle interval (default 30) |
+| LUMIA_BACKUP_PASSPHRASE_FILE | Backup/restore only: path to the passphrase file |
 
 ## Deployment (production checklist)
 1. Serve behind TLS (reverse proxy such as nginx/Caddy). Set `TRUST_PROXY=true` only if the proxy overwrites `X-Forwarded-For`.
@@ -70,8 +74,10 @@ npm test
 3. Configure private storage (S3 with Block Public Access + SSE, or a local disk not served by the web server).
 4. Deploy ClamAV and set `MALWARE_SCANNER=clamav`.
 5. Run `npm run worker` under a process supervisor (systemd, pm2).
-6. Schedule encrypted backups (below) and test restoration regularly.
-7. Keep `LUMIA_FORCE_SANDBOX_PROVIDERS` unset/false only when real providers have been configured and approved by the CEO.
+6. Schedule encrypted backups (below), copy them off-site and test restoration regularly.
+7. Point the monitor or load balancer at `GET /api/health`.
+8. Set `NODE_ENV=production` and `APP_URL=https://…`; generate fresh keys (never reuse `.env.test` / development values).
+9. Keep `LUMIA_FORCE_SANDBOX_PROVIDERS=true` until real providers have been configured and approved by the CEO; then set it to `false`.
 
 ### Database roles
 Migrations run as the owner role. The application should connect as a restricted role:
@@ -85,16 +91,50 @@ REVOKE UPDATE, DELETE, TRUNCATE ON plat_audit_log FROM lumia_app;
 The audit triggers additionally block UPDATE/DELETE/TRUNCATE for every role, and the hash chain detects tampering by anyone who bypasses them.
 
 ### Backups & restoration
+Backups are one encrypted file holding the database (`pg_dump` custom format), the private file storage (`local` driver) and a manifest with checksums, encrypted with AES-256 (OpenSSL, PBKDF2 with 600,000 iterations). Requires `pg_dump`, `pg_restore`, `psql` and `openssl` on the backup host.
+
+1. Create the passphrase file once, readable only by the backup user, and keep a copy **off the server** (password manager / safe). Without it a backup cannot be restored.
 ```bash
-BACKUP_PASSPHRASE_FILE=/secure/backup.key npm run backup
+umask 077 && openssl rand -base64 48 > /secure/lumia-backup.key
 ```
-Creates `backups/lumia-<timestamp>.dump.enc` (pg_dump custom format, AES-256 encrypted) and `storage-<timestamp>.tar.gz.enc`.
+2. Back up (schedule it, e.g. nightly with cron or a systemd timer, and copy the files off-site):
 ```bash
-BACKUP_PASSPHRASE_FILE=/secure/backup.key npm run restore -- backups/lumia-<timestamp>.dump.enc <target-database-url>
+LUMIA_BACKUP_PASSPHRASE_FILE=/secure/lumia-backup.key npm run backup -- --env-file .env --out /var/backups/lumia
 ```
-Restore into an **empty** database; the script refuses to restore over a non-empty database.
+This writes `lumia-backup-<UTC timestamp>.tar.enc` and its `.sha256`. With `STORAGE_DRIVER=s3` the bucket is not included: enable bucket versioning/replication instead.
+
+3. Restore — always into a **new, empty** database and an **empty** storage directory. The script refuses anything else, refuses a wrong passphrase or an altered file, and verifies the result (migrations, audit row count, audit hash chain, append-only protections, every stored file's SHA-256):
+```bash
+createdb lumia_restored
+```
+```bash
+LUMIA_BACKUP_PASSPHRASE_FILE=/secure/lumia-backup.key npm run restore -- /var/backups/lumia/lumia-backup-<ts>.tar.enc --target-db "postgresql://lumia:...@localhost:5432/lumia_restored" --target-storage /srv/lumia/storage-restored
+```
+Only when it prints `"result": "VERIFIED"`: stop the app and worker, point `DATABASE_URL` / `STORAGE_LOCAL_DIR` at the restored copy, run `npm run db:migrate` if the output lists pending migrations, start again. The old database is left untouched for comparison; deleting it is a separate, deliberate decision.
+
+**Test restoration regularly** (e.g. monthly) into a scratch database. The automated suite does this on every run (`tests/backup-restart.test.ts`).
+
+### Operating the service
+- **Processes:** the web app (`npm start`) and the worker (`npm run worker`) under a supervisor that restarts them. Example systemd unit for the worker:
+```ini
+[Service]
+WorkingDirectory=/srv/lumia
+EnvironmentFile=/srv/lumia/.env
+ExecStart=/usr/bin/npm run worker
+Restart=always
+User=lumia
+```
+- **Startup checks:** in production both processes refuse to start with missing, weak, reused or development keys, an example database password or an incomplete S3 setting, and log warnings for sandbox mode, non-https `APP_URL` and a missing malware scanner. Values are never logged.
+- **Health probe:** `GET /api/health` → `200 {"status":"ok"}` or `503` when the database is unreachable. It reveals nothing else.
+- **Restarts are safe:** jobs interrupted mid-run are re-queued after 10 minutes (receivers are idempotent); messages interrupted mid-send become *Uncertain* and are never resent until someone reconciles them in Admin → Outbound messages.
+- **Rate limits** (per user; DECISIONS D-58): sign-in and MFA attempts; 300 actions / 5 min; 120 photo uploads / 10 min; 600 file downloads / 10 min; 10 audit exports / 10 min; 20 AI drafts per hour per user and 100 company-wide.
+- **Upgrades:** take a backup, `git pull`, `npm ci`, `npm run db:migrate` (non-destructive `migrate deploy`), `npm run build`, restart the app and the worker.
+- **Emergency:** the CEO's *Emergency stop* (Command Centre or Switches) halts every new automated action immediately; *Company lockdown* suspends every non-CEO account.
+- **Retention:** nothing is deleted automatically. Retention periods are a CEO decision (DECISIONS D-22); none is invented here.
+- **Keys:** `LUMIA_MASTER_KEY` encrypts provider credentials and MFA secrets — keep it in the backup safe as well. Changing it makes stored credentials unreadable (re-enter them in Admin → Providers; users re-enroll MFA). Changing `LUMIA_SESSION_SECRET` signs everyone out.
 
 ## External blockers (require CEO / infrastructure)
 - Production hosting, TLS certificates, domain.
-- Zoho Mail / SMTP credentials, Twilio account, AI provider key — configured by the CEO in Admin → Providers after approval.
+- Zoho Mail / SMTP credentials, Twilio account, Anthropic API key — configured by the CEO in Admin → Providers after approval.
+- Off-site backup storage and the backup passphrase safe-keeping.
 - ClamAV deployment; S3 bucket.

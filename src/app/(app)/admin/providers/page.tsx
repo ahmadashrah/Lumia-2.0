@@ -50,7 +50,7 @@ export default async function ProvidersPage() {
             title={<span className="flex items-center gap-2">{p.name}{p.active ? <Badge tone="green">Active for {p.channel}</Badge> : <Badge>Inactive</Badge>}</span>}
             subtitle={`${PROVIDER_KINDS[p.kind as ProviderKind]?.label ?? p.kind}${p.hasSecret ? " · credential stored" : ""}${p.lastCheckAt ? ` · last check ${fmtDateTime(p.lastCheckAt)}: ${p.lastCheckOk ? "OK" : "failed"}${p.lastCheckMessage ? ` — ${p.lastCheckMessage}` : ""}` : ""}`}
             actions={
-              <span className="inline-flex gap-1">
+              <span className="inline-flex flex-wrap gap-1">
                 <ActionForm action={testProviderAction}><input type="hidden" name="providerId" value={p.id} /><SubmitButton size="sm" variant="secondary">Test connection</SubmitButton></ActionForm>
                 <ConfirmAction action={providerActiveAction} variant={p.active ? "danger" : "primary"} label={p.active ? "Deactivate" : "Make active"} confirmText={p.active ? `Deactivate ${p.name}? ${p.channel} messages will fail until another provider is active.` : `Make ${p.name} the active ${p.channel} provider? Any other active ${p.channel} provider is deactivated.`} fields={{ providerId: p.id, active: p.active ? "0" : "1" }} />
               </span>

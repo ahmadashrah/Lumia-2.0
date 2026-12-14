@@ -3,12 +3,18 @@ import { getAuth } from "@/lib/server/session";
 import { canAccessFile } from "@/lib/server/file-access";
 import { readFileBytes } from "@/modules/platform/files/service";
 import { recordDenied } from "@/modules/platform/permissions/check";
+import { limitFor } from "@/modules/platform/ratelimit";
 
 const INLINE = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"]);
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const s = await getAuth();
   if (!s || s.stage !== "active") return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  try {
+    await limitFor("fileDownload", s.actor.userId ?? s.actor.name);
+  } catch {
+    return NextResponse.json({ error: "Too many requests. Please wait and try again." }, { status: 429, headers: { "retry-after": "60" } });
+  }
   const { id } = await ctx.params;
   if (!(await canAccessFile(s.actor, id))) {
     await recordDenied(s.actor, { module: "platform", action: "file.download", entityType: "StoredFile", entityId: id });

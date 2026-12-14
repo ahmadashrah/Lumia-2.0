@@ -17,6 +17,8 @@ import { TenderFields, dateInput } from "../tender-form";
 import { activeAwardForTender } from "@/modules/tender/awards";
 import { startAwardAction } from "../award-actions";
 import { AWARD_STATUS_LABEL } from "../handover-labels";
+import { contactCreationFromTenderAvailable } from "@/modules/crm/interface";
+import { addClientContactAction } from "../actions";
 
 export default async function TenderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const actor = await requirePagePermission("tender.read", "tender");
@@ -32,6 +34,7 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
     isSwitchOn("automation.tender.deadline_reminders"),
   ]);
   const award = tab === "overview" ? await pageData(() => activeAwardForTender(actor, id)) : null;
+  const canCreateContact = tab === "overview" && edit && !!t.clientCompanyId && t.crmAvailable && (await contactCreationFromTenderAvailable(actor));
   const person = (uid: string | null) => (uid ? (t.people.find((p) => p.id === uid)?.name ?? "Unknown") : null);
   const msLeft = t.closingAt.getTime() - new Date().getTime();
   const transitions = can(actor, "tender.edit") ? allowedTransitions(t.status).filter((s) => s !== "WON") : [];
@@ -101,6 +104,26 @@ export default async function TenderPage({ params, searchParams }: { params: Pro
             {t.crmAvailable && (t.company || t.contact) && (
               <Card title="Client contact">
                 <DefinitionList items={[["Company", t.company ? <Link className="hover:underline" href={`/crm/companies/${t.company.id}`}>{t.company.name}</Link> : "—"], ["Estimator", t.contact ? <Link className="hover:underline" href={`/crm/contacts/${t.contact.id}`}>{t.contact.name}</Link> : "—"], ["Email", t.contact?.email ?? "—"], ["Phone", t.contact?.phone ?? "—"]]} />
+              </Card>
+            )}
+            {canCreateContact && (
+              <Card title={t.clientContactId ? "Replace client estimator" : "Client estimator not in CRM?"} subtitle={`Create the contact in CRM under ${t.company?.name ?? "the client company"} and set it on this tender.`}>
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium text-blue-700 dark:text-blue-300">Add a new CRM contact</summary>
+                  <ActionForm action={addClientContactAction} className="mt-3 space-y-3">
+                    <input type="hidden" name="tenderId" value={id} />
+                    <input type="hidden" name="version" value={t.version} />
+                    <div className="grid grid-cols-2 gap-2">
+                      <label><span className="label">First name *</span><input name="firstName" className="input" required maxLength={100} /></label>
+                      <label><span className="label">Last name *</span><input name="lastName" className="input" required maxLength={100} /></label>
+                    </div>
+                    <label className="block"><span className="label">Position</span><input name="position" className="input" maxLength={150} /></label>
+                    <label className="block"><span className="label">Email</span><input name="email" type="email" className="input" maxLength={200} /></label>
+                    <label className="block"><span className="label">Phone</span><input name="phone" type="tel" className="input" maxLength={60} /></label>
+                    <label className="block"><span className="label">Reason, only if warned about a possible duplicate</span><input name="duplicateOverrideReason" className="input" maxLength={500} /></label>
+                    <SubmitButton size="sm" pendingLabel="Creating…">Create contact in CRM</SubmitButton>
+                  </ActionForm>
+                </details>
               </Card>
             )}
             {award && (award.latest || (t.status === "SUBMITTED" && can(actor, "tender.award"))) && (

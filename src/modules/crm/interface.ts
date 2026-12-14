@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { AppError, notFound, rule } from "@/lib/errors";
 import type { Actor } from "@/modules/platform/context";
 import { can, canAny } from "@/modules/platform/permissions/check";
-import { assertIntegrationEnabled, isModuleEnabled } from "@/modules/platform/switches/service";
+import { assertIntegrationEnabled, isModuleEnabled, isSwitchOn } from "@/modules/platform/switches/service";
 import { normalizePhone } from "./normalize";
 import { createContact, ROLE_LABEL } from "./contacts";
 
@@ -154,6 +154,12 @@ export async function validateProjectContact(contactId: string, clientCompanyId:
 export async function createContactFromTender(actor: Actor, input: Parameters<typeof createContact>[1]) {
   await assertIntegrationEnabled("integration.b_c.contact_create");
   return createContact(actor, input, { action: "contact.create_from_tender" });
+}
+
+/** Whether this user may create a CRM contact from Tender right now (switch, module and own crm.edit permission). */
+export async function contactCreationFromTenderAvailable(actor: Actor) {
+  if (!can(actor, "crm.edit")) return false;
+  return (await isSwitchOn("integration.b_c.contact_create")) && (await isModuleEnabled("crm")) && (await isModuleEnabled("tender"));
 }
 
 /** Global search (CRM part). Requires crm.read; returns nothing when the module is OFF. */

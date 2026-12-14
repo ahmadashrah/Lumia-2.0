@@ -130,3 +130,15 @@ export async function tenderContactLookupAction(q: string) {
 export async function opportunityLookupAction(q: string) {
   return withActor(async (actor) => (await lookupOpportunities(actor, q)).map((o) => ({ id: o.id, label: o.projectName, sub: [o.addressLine1, o.city, `${o._count.tenders} invitation(s)`].filter(Boolean).join(" · ") })));
 }
+
+export async function addClientContactAction(_p: ActionResult | null, fd: FormData) {
+  const tenderId = s(fd, "tenderId");
+  return withActor(async (actor) => {
+    const { addClientContactFromTender } = await import("@/modules/tender/tenders");
+    await addClientContactFromTender(actor, tenderId, Number(s(fd, "version")), {
+      firstName: s(fd, "firstName"), lastName: s(fd, "lastName"), position: s(fd, "position"), email: s(fd, "email"), phone: s(fd, "phone"), duplicateOverrideReason: s(fd, "duplicateOverrideReason"),
+    });
+    revalidatePath(`/tender/${tenderId}`);
+    return null;
+  }, "Contact created in CRM and set as the client estimator.");
+}

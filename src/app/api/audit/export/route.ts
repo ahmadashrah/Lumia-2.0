@@ -4,6 +4,7 @@ import { can, recordDenied } from "@/modules/platform/permissions/check";
 import { exportAuditCsv } from "@/modules/platform/audit/service";
 import { recordAudit } from "@/modules/platform/audit/service";
 import { withRootClient } from "@/modules/platform/audit/export-helper";
+import { limitFor } from "@/modules/platform/ratelimit";
 
 export async function GET(req: NextRequest) {
   const s = await getAuth();
@@ -11,6 +12,11 @@ export async function GET(req: NextRequest) {
   if (!can(s.actor, "platform.audit.export")) {
     await recordDenied(s.actor, { module: "platform", action: "audit.export" });
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+  try {
+    await limitFor("auditExport", s.actor.userId ?? s.actor.name);
+  } catch {
+    return NextResponse.json({ error: "Too many exports. Please wait and try again." }, { status: 429, headers: { "retry-after": "600" } });
   }
   const sp = req.nextUrl.searchParams;
   const q = {

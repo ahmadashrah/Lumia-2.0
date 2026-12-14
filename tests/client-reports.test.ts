@@ -39,7 +39,7 @@ describe("Phase 7 — client daily reports and the restricted AI writer", () => 
   beforeAll(async () => {
     await resetSwitches();
     boss = await ceo();
-    manager = await makeUser("MANAGER", ["ops.access", "ops.projects.manage", "ops.reports.read", "ops.client_reports.prepare", "ops.client_reports.send", "crm.read"]);
+    manager = await makeUser("MANAGER", ["ops.access", "ops.projects.manage", "ops.reports.read", "ops.client_reports.prepare", "ops.client_reports.send", "ops.ai.use", "crm.read"]);
     preparer = await makeUser("MANAGER", ["ops.access", "ops.projects.manage", "ops.client_reports.prepare", "crm.read"]);
     outsider = await makeUser("MANAGER", ["ops.access", "ops.reports.read"]);
     worker = await makeUser("FIELD", ["ops.field.use"]);
@@ -91,6 +91,14 @@ describe("Phase 7 — client daily reports and the restricted AI writer", () => 
     const other = await makeUser("MANAGER", ["ops.access", "ops.client_reports.prepare"]);
     await expect(createClientReport(other.actor, { projectId, date, selections: sel(), photoIds: [], mode: "AI" })).rejects.toMatchObject({ code: "NOT_FOUND" });
     const r = await createClientReport(manager.actor, { projectId, date, selections: sel(), photoIds: [], mode: "MANUAL" });
+    // Preparing client reports does not by itself allow AI drafting: "Use AI report writer" is a separate permission.
+    const before = await db.opsClientReport.count({ where: { projectId } });
+    await expect(createClientReport(preparer.actor, { projectId, date, selections: sel(), photoIds: [], mode: "AI" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await db.opsClientReport.count({ where: { projectId } })).toBe(before);
+    await expect(draftWithAi(preparer.actor, r.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await clientReportSources(preparer.actor, projectId, date)).ai).toMatchObject({ available: false, reason: expect.stringMatching(/permission/) });
+    expect(await db.auditLog.count({ where: { actorUserId: preparer.user.id, action: "client_report.ai", result: "DENIED" } })).toBeGreaterThanOrEqual(2);
+    expect(await db.opsClientReportAiRun.count({ where: { requestedById: preparer.user.id } })).toBe(0);
     await setSwitchRaw("global.automation_shutdown", true);
     await expect(draftWithAi(manager.actor, r.id)).rejects.toMatchObject({ code: "SWITCH_DISABLED" });
     await setSwitchRaw("global.automation_shutdown", false);

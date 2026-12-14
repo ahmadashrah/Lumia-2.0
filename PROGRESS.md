@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: **Phase 8 — Testing, mobile, hardening, backup restore, deployment docs** (next)
+Current phase: **All 8 phases complete.** Remaining items need external credentials or CEO decisions (see below).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -11,7 +11,7 @@ Current phase: **Phase 8 — Testing, mobile, hardening, backup restore, deploym
 | 5 | Finance | ✅ Complete |
 | 6 | Handovers, integrations, providers, reminders, recovery | ✅ Complete |
 | 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | ✅ Complete |
-| 8 | Testing, mobile, hardening, backup restore, deployment docs | ⏳ Next |
+| 8 | Testing, mobile, hardening, backup restore, deployment docs | ✅ Complete |
 
 ## Phase 1 — completed
 - Repository audit: repository was empty (no commits, no files). Greenfield TypeScript stack chosen (DECISIONS D-01).
@@ -89,7 +89,29 @@ Current phase: **Phase 8 — Testing, mobile, hardening, backup restore, deploym
   - An emergency stop / lift control.
 - A module, or the summaries switch, that is OFF shows as "Unavailable" and the other sections are unaffected.
 
+## Phase 8 — completed
+- Encrypted backups: `scripts/backup.sh` (pg_dump custom format plus local file storage, inner SHA256SUMS and a manifest, AES-256 with PBKDF2 from a passphrase file, outer `.sha256`).
+- Restoration: `scripts/restore.sh`. It only restores into an empty database and an empty storage folder (never overwrites), checks both checksums, then runs `scripts/verify-restore.ts`, which checks:
+  - migrations match the backup;
+  - the audit row count matches and the audit hash chain is intact;
+  - the append-only and immutability triggers are present and enabled;
+  - every stored file matches its hash.
+- Restart safety tests: a job stuck RUNNING after a crash is recovered and not run twice; a message stuck SENDING becomes UNCERTAIN and is never resent.
+- Hardening:
+  - Usage limits per user: server actions, photo uploads, file downloads, audit exports, and AI drafting (per user and company-wide).
+  - Production startup check of the configuration (web and worker); it never prints values.
+  - `/api/health` answers `{status:"ok"}` or 503 and reveals nothing else.
+  - A source scan for unsafe HTML, secret logging and audit-log mutation.
+- Defect fixed: AI drafting now also requires the catalogued `ops.ai.use` permission (D-53).
+- Mobile: all 39 manager/CEO pages fit a 390 px phone (wide tables scroll inside their card); field flows were checked in English and Arabic (RTL).
+- Carried-forward feature done: create a CRM contact from the tender screen. It needs `crm.edit` and the `integration.b_c.contact_create` switch, and the new contact becomes the client estimator.
+- Docs:
+  - README: installation, configuration, startup, testing, deployment, backups and restoration, operating the service.
+  - ARCHITECTURE, PERMISSIONS, INTEGRATIONS updated; DECISIONS D-58 to D-61 added.
+
 ## Outstanding / carried forward
-- Creating a CRM contact from the tender screen (interface exists; UI not yet built).
 - Real email/SMS credentials (DECISIONS D-49).
 - A real Anthropic API key for the AI writer (DECISIONS D-55); until then only the Sandbox AI is usable.
+- Backup schedule, retention and off-site copy location are CEO/IT decisions (D-61); S3 file storage must be backed up with the bucket's own versioning or replication.
+- `npm audit` reports 4 high advisories in the Prisma CLI's build-time dependencies (D-59); fix requires the Prisma 7 upgrade.
+- Public deployment has not been done (not authorized); the README has the steps.

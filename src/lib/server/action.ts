@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { isAppError } from "@/lib/errors";
 import { getAuth } from "./session";
+import { limitFor } from "@/modules/platform/ratelimit";
 import type { Actor } from "@/modules/platform/context";
 
 export type ActionResult<T = unknown> = { ok: true; data: T; message?: string } | { ok: false; error: string; code?: string; fieldErrors?: Record<string, string> };
@@ -34,6 +35,7 @@ export async function withActor<T>(fn: (actor: Actor) => Promise<T>, message?: s
   try {
     const state = await getAuth();
     if (!state || state.stage !== "active") return { ok: false, code: "UNAUTHENTICATED", error: "Your session has ended. Please sign in again." };
+    await limitFor("action", state.actor.userId ?? state.actor.name);
     const data = await fn(state.actor);
     return { ok: true, data, message };
   } catch (e) {

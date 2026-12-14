@@ -6,6 +6,9 @@
  */
 import { runWorkerCycle } from "../src/modules/integration/worker";
 import { db } from "../src/lib/db";
+import { assertEnvironment } from "../src/lib/env";
+
+assertEnvironment("worker");
 
 const once = process.argv.includes("--once");
 const interval = Math.max(5, Number(process.env.LUMIA_WORKER_INTERVAL_SECONDS ?? 30)) * 1000;

@@ -181,3 +181,82 @@ Not tested:
 2. The fact check stripped the dots from email addresses and links when comparing them, so `attacker@evil.example` became `attacker@evilexample`; only phone numbers are now reduced to digits.
 3. Asking for an AI draft while the AI was unavailable created the manual draft and then threw, which left an orphan draft. The gate is now checked before anything is stored, and an AI failure after creation is reported on the draft page instead of thrown.
 4. The Command Centre subtitle showed a double period after the time ("p.m.."), found in the E2E screenshot.
+
+## Phase 8 — 2026-12-14
+Commands run (final run, after all Phase 8 changes):
+- `npx tsc --noEmit`, `npx eslint .`, `npx vitest run`, `npx next build`, `npm run worker -- --once`.
+- Fresh fixtures `e2e/fixture-phase2.ts`, `fixture-phase7.ts`, `fixture-phase8.ts`.
+- `node e2e/smoke-phase7.mjs` (desktop regression) and `node e2e/smoke-phase8-mobile.mjs` (390 px / Pixel 7).
+
+| Suite | Result |
+|---|---|
+| tests/backup-restart.test.ts (5) | ✅ pass |
+| tests/hardening.test.ts (4) | ✅ pass |
+| tests/tender-contact.test.ts (1) | ✅ pass |
+| tests/client-reports.test.ts (8, now with `ops.ai.use` refusals) | ✅ pass |
+| Earlier suites | ✅ pass |
+| **Total** | **126 / 126 passed (15 files)** |
+| Typecheck / Lint / Build | ✅ clean |
+| Worker single cycle (`--once`) | ✅ runs |
+| E2E Phase 7 regression (desktop + mobile) | ✅ 39/39, exit 0 |
+| E2E Phase 8 mobile sweep | ✅ 28/28, 0 console errors |
+
+Manual backup/restore round trip of `lumia_test` into a scratch database (`scripts/backup.sh` then `scripts/restore.sh`):
+- Result VERIFIED: 10 migrations, 13,683 audit rows with an intact chain, 5 protections active, 418 files checked against their hashes, 84 tables.
+- Refusals checked by hand:
+  - a non-empty target → exit 4;
+  - a wrong passphrase → exit 3;
+  - an altered archive → exit 3.
+- Scratch databases were dropped afterwards.
+
+The E2E mobile sweep covered:
+- All 39 CEO pages and detail pages at 390 px with no page overflow; the phone menu opens.
+- Tender → CRM: the contact was created in CRM and shown as the client estimator.
+- Field employees in English and Arabic:
+  - password change;
+  - the home screen fits the phone;
+  - the plan is reached in 1 interaction and photo upload with the camera input in 2;
+  - the report, score and reports pages fit;
+  - finance is not available;
+  - the Arabic screens are right-to-left.
+- The health probe answers `{status:'ok'}` only.
+
+Mandatory scenarios covered:
+- **Application restart:**
+  - A job left RUNNING by a crash is recovered after its lock goes stale, marked RECOVERED, and runs exactly once ✅
+  - A message left SENDING becomes UNCERTAIN and is never resent ✅
+- **Backup restoration** (automated test):
+  - The encrypted archive contains no plaintext ✅
+  - Restore into an empty scratch database is VERIFIED ✅
+  - A marker audit row survives ✅
+  - User and file counts are equal ✅
+  - The audit log stays append-only after the restore (UPDATE rejected) ✅
+- **Restore refusals:**
+  - a non-empty target, and the live test database as the target ✅
+  - a wrong passphrase ✅
+  - an altered archive ✅
+- **Rate limiting:** a user past the AI limit gets RATE_LIMITED and another user is unaffected ✅
+- **Production configuration:** missing or weak keys, equal keys, test keys in production and an invalid storage driver are rejected; values are never printed ✅
+- **Security headers:** frame denial, nosniff, HSTS, CSP `frame-ancestors`/`object-src 'none'`, no `X-Powered-By` ✅
+- **Tender → CRM contact:**
+  - refused without `crm.edit` ✅
+  - refused with the switch OFF ✅
+  - email or phone required ✅
+  - a duplicate is refused ✅
+  - a stale version creates nothing ✅
+  - success is audited ✅
+- **AI permission:** a preparer without `ops.ai.use` is refused (audited DENIED), nothing is created and no AI run is recorded ✅
+
+Not tested:
+- Restoring from S3 file storage (no bucket in this environment; S3 objects are not in the archive by design, D-61).
+- A restore on separate production hardware.
+- Real email, SMS and Anthropic providers (no credentials).
+
+`npm audit`: 4 high advisories, all in the Prisma CLI's build-time dependencies; the application runtime is not affected (D-59).
+
+### Defects found and fixed in Phase 8
+1. `npm run backup` / `npm run restore` pointed at scripts that did not exist, and README/ARCHITECTURE claimed tested backups. The scripts and verification were written and the docs corrected.
+2. The backup's outer `.sha256` stored an absolute path, so checking an altered copy validated the original file instead (the inner checksums still caught the change). It now stores a basename hash, and the given file is compared directly.
+3. 10 pages overflowed on a 390 px phone (unwrapped tables, wide card header actions, grid children). Fixed with table scrolling on small screens, card header wrapping and `min-w-0` on cards.
+4. AI drafting did not require the catalogued `ops.ai.use` permission (a Phase 7 gap). It is now enforced and tested.
+5. The README backup section described commands and flags that did not exist; it was rewritten.

@@ -6,13 +6,15 @@ import { conflict, notFound, rule, validation } from "@/lib/errors";
 import { parseDateOnly, toDateOnlyString } from "@/lib/dates";
 import type { Actor } from "@/modules/platform/context";
 import { recordAudit } from "@/modules/platform/audit/service";
-import { can } from "@/modules/platform/permissions/check";
+import { can, recordDenied } from "@/modules/platform/permissions/check";
+import { forbidden } from "@/lib/errors";
 import { isSwitchOn } from "@/modules/platform/switches/service";
 import { getUsersBasic } from "@/modules/platform/users/service";
 import { getFileMeta } from "@/modules/platform/files/service";
 import { queueMessage, sendMessage, type MessageChange } from "@/modules/platform/messages/service";
 import { runClientReportWriter, assertReportWriterEnabled, aiProviderView, REPORT_WRITER_PROMPT_VERSION, REPORT_WRITER_SWITCH, type ReportWriterInput } from "@/modules/platform/providers/ai";
 import { opsGuard } from "./access";
+import { limitFor } from "@/modules/platform/ratelimit";
 import { projectClientInfo } from "./contacts";
 
 /**
@@ -23,6 +25,14 @@ import { projectClientInfo } from "./contacts";
 
 const PREPARE = "ops.client_reports.prepare";
 const SEND = "ops.client_reports.send";
+/** AI drafting needs its own permission on top of PREPARE (PERMISSIONS.md; deny by default). */
+const AI_USE = "ops.ai.use";
+
+async function requireAiPermission(actor: Actor, action: string, entityId?: string) {
+  if (can(actor, AI_USE)) return;
+  await recordDenied(actor, { module: "ops", action, entityType: "OpsClientReport", entityId, reason: `missing ${AI_USE}` });
+  throw forbidden("You do not have permission to use the AI report writer. Prepare the email manually.");
+}
 export const SECTIONS = { workCompleted: "Work completed", workRemaining: "Work remaining", problems: "Problems / issues", notes: "Notes" } as const;
 type SectionKey = keyof typeof SECTIONS;
 const MAX_SOURCE_CHARS = 30_000;
@@ -54,9 +64,9 @@ async function recipientOptions(actor: Actor, projectId: string): Promise<{ avai
   return { available: true, options };
 }
 
-export async function aiStatus() {
+export async function aiStatus(actor?: Actor) {
   const [on, shutdown, ops, provider] = await Promise.all([isSwitchOn(REPORT_WRITER_SWITCH), isSwitchOn("global.automation_shutdown"), isSwitchOn("module.ops"), aiProviderView()]);
-  const reason = !on ? "The AI report writer is switched off." : shutdown ? "Emergency shutdown is active." : !ops ? "Operations is off." : !provider ? "No AI provider is configured." : null;
+  const reason = !on ? "The AI report writer is switched off." : shutdown ? "Emergency shutdown is active." : !ops ? "Operations is off." : !provider ? "No AI provider is configured." : actor && !can(actor, AI_USE) ? "You do not have the “Use AI report writer” permission." : null;
   return { available: reason === null, reason, provider };
 }
 
@@ -67,7 +77,7 @@ export async function clientReportSources(actor: Actor, projectId: string, date:
   if (!project) throw notFound("Project");
   const reports = await db.opsReport.findMany({ where: { projectId, reportDate: day }, include: { revisions: { orderBy: { revision: "desc" }, take: 1 } }, orderBy: { submittedAt: "asc" } });
   const authors = await getUsersBasic([...new Set(reports.map((r) => r.authorId))]);
-  const [photos, recipients, ai] = await Promise.all([photosFor(projectId), recipientOptions(actor, projectId), aiStatus()]);
+  const [photos, recipients, ai] = await Promise.all([photosFor(projectId), recipientOptions(actor, projectId), aiStatus(actor)]);
   return {
     project: { id: project.id, name: project.name, code: project.code, companyReference: project.companyReference },
     date: toDateOnlyString(day)!,
@@ -161,7 +171,8 @@ export async function createClientReport(actor: Actor, input: z.input<typeof cre
   const photoIds = await validPhotoIds(d.projectId, d.photoIds);
   const recipients = (await recipientOptions(actor, d.projectId)).options;
   if (d.mode === "AI") {
-    // Check the AI gate before anything is stored, so an unavailable writer leaves no orphan draft.
+    // Check the AI permission and gate before anything is stored, so an unavailable writer leaves no orphan draft.
+    await requireAiPermission(actor, "client_report.ai");
     await assertReportWriterEnabled();
     if (!(await aiProviderView())) throw rule("No AI provider is active. The CEO configures one in Administration → Providers; until then prepare the email manually.");
   }
@@ -191,12 +202,16 @@ export async function draftWithAi(actor: Actor, id: string) {
   const r = await db.opsClientReport.findUnique({ where: { id }, include: { project: { include: { sites: { where: { isPrimary: true } } } } } });
   if (!r) throw notFound("Client report");
   await opsGuard(actor, PREPARE, "client_report.ai", r.projectId);
+  await requireAiPermission(actor, "client_report.ai", id);
   if (r.status !== "DRAFT") throw rule("Only drafts can be rewritten. Edit the report to return it to draft first.");
   const items = r.sourceSnapshot as unknown as SourceItem[];
   const input: ReportWriterInput = {
     projectName: r.project.name, siteName: r.project.sites[0]?.name ?? null, reportDate: toDateOnlyString(r.reportDate)!,
     sections: items.map((i) => ({ label: `${SECTIONS[i.section]} — ${i.authorName}`, language: i.language, text: i.text })),
   };
+  // Cost and abuse control before any provider call (DECISIONS D-58).
+  await limitFor("aiPerUser", actor.userId ?? actor.name);
+  await limitFor("aiCompany", "all");
   let result;
   try {
     result = await runClientReportWriter(input);
@@ -357,7 +372,7 @@ export async function getClientReport(actor: Actor, id: string) {
   const [photos, recipients, ai, people] = await Promise.all([
     photosFor(r.projectId),
     recipientOptions(actor, r.projectId),
-    aiStatus(),
+    aiStatus(actor),
     getUsersBasic([r.createdById, r.approvedById, ...r.aiRuns.map((x) => x.requestedById)].filter((x): x is string => !!x)),
   ]);
   return {
