@@ -1,0 +1,72 @@
+import "server-only";
+import type { Actor } from "@/modules/platform/context";
+import { can, canAny, isCeo } from "@/modules/platform/permissions/check";
+import { getSwitchStates } from "@/modules/platform/switches/service";
+import type { ModuleTone } from "@/components/ui";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: string;
+  tone: ModuleTone;
+  disabled?: boolean;
+  children?: Array<{ href: string; label: string }>;
+}
+
+export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: NavItem[] }> {
+  const sw = await getSwitchStates(["module.ops", "module.crm", "module.tender", "module.finance"]);
+  const main: NavItem[] = [];
+  if (isCeo(actor) || can(actor, "platform.dashboard.read")) main.push({ href: "/dashboard", label: "Command Centre", icon: "gauge", tone: "platform" });
+  if (can(actor, "ops.field.use") && !isCeo(actor)) main.push({ href: "/field", label: "My Work Today", icon: "hardhat", tone: "ops", disabled: !sw["module.ops"] });
+  if (canAny(actor, ["ops.projects.manage", "ops.projects.read_all", "ops.plans.manage", "ops.reports.read", "ops.schedule.manage", "ops.scores.manage", "ops.client_reports.prepare"]))
+    main.push({
+      href: "/ops",
+      label: "Operations",
+      icon: "building",
+      tone: "ops",
+      disabled: !sw["module.ops"],
+      children: [
+        { href: "/ops/projects", label: "Projects" },
+        { href: "/ops/schedule", label: "Schedule" },
+        { href: "/ops/plans", label: "Daily plans" },
+        { href: "/ops/reports", label: "Employee reports" },
+        { href: "/ops/client-reports", label: "Client reports" },
+        { href: "/ops/scores", label: "Scoreboard" },
+      ],
+    });
+  if (can(actor, "crm.read"))
+    main.push({ href: "/crm", label: "CRM", icon: "users", tone: "crm", disabled: !sw["module.crm"], children: [{ href: "/crm/companies", label: "Companies" }, { href: "/crm/contacts", label: "Contacts" }, { href: "/crm/duplicates", label: "Duplicates" }] });
+  if (can(actor, "tender.read"))
+    main.push({ href: "/tender", label: "Tenders", icon: "file", tone: "tender", disabled: !sw["module.tender"], children: [{ href: "/tender/list", label: "All tenders" }, { href: "/tender/calendar", label: "Deadline calendar" }, { href: "/tender/awards", label: "Awards & handovers" }] });
+  if (can(actor, "finance.read"))
+    main.push({
+      href: "/finance",
+      label: "Finance",
+      icon: "wallet",
+      tone: "finance",
+      disabled: !sw["module.finance"],
+      children: [
+        { href: "/finance/projects", label: "Financial projects" },
+        { href: "/finance/purchase-orders", label: "Internal POs" },
+        { href: "/finance/expenses", label: "Expenses" },
+        { href: "/finance/invoices", label: "Invoices & payments" },
+        { href: "/finance/periods", label: "Periods" },
+      ],
+    });
+  const admin: NavItem[] = [];
+  if (isCeo(actor)) {
+    admin.push({ href: "/admin/users", label: "Users & permissions", icon: "shield", tone: "platform" });
+    admin.push({ href: "/admin/switches", label: "Switches", icon: "toggle", tone: "platform" });
+    admin.push({ href: "/admin/automations", label: "Automations", icon: "bot", tone: "platform" });
+    admin.push({ href: "/admin/providers", label: "Providers", icon: "plug", tone: "platform" });
+  }
+  if (isCeo(actor) || can(actor, "platform.jobs.manage")) admin.push({ href: "/admin/jobs", label: "Integration jobs", icon: "activity", tone: "platform" });
+  if (isCeo(actor) || can(actor, "platform.audit.read")) admin.push({ href: "/admin/audit", label: "Audit log", icon: "scroll", tone: "platform" });
+  return { main, admin };
+}
+
+export function homePathFor(actor: Actor, nav: { main: NavItem[]; admin: NavItem[] }): string {
+  if (actor.role === "FIELD") return "/field";
+  const first = nav.main.find((n) => !n.disabled) ?? nav.main[0] ?? nav.admin[0];
+  return first?.href ?? "/account";
+}

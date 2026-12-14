@@ -1,0 +1,23 @@
+# Technical assumptions & unresolved business decisions
+
+Format: **D-nn** decision — rationale — status. "CEO" = requires CEO approval.
+
+## Technical decisions
+- **D-01** Stack: Next.js 16.5 (App Router, server actions), React 19, TypeScript 5.9, Prisma 6.19, PostgreSQL 16, Tailwind 4, Vitest 5. Patched lines chosen over older majors because the older lines had open security advisories. — Done.
+- **D-02** Modular monolith; module ownership expressed through table prefixes and enforced by an architecture test + ESLint import boundaries (instead of separate DB schemas), to keep one transactional database while preventing cross-module access. — Done.
+- **D-03** Custom session authentication (server-side sessions, HMAC-hashed tokens, httpOnly cookie) instead of a third-party auth library, so that revocation and company-wide suspension are immediate (checked on every request). — Done.
+- **D-04** MFA = TOTP (RFC 6238) with replay protection. Mandatory for CEO, Executive, Manager, Finance. — Done.
+- **D-05** Audit log: append-only enforced by PostgreSQL triggers (UPDATE/DELETE/TRUNCATE blocked) plus SHA-256 hash chain verified from the UI. For production, run the app as a DB role without ownership of `plat_audit_log` (see README §Database roles) so even trigger removal requires the owner role. — Done.
+- **D-06** Malware scanning: ClamAV (clamd) when `MALWARE_SCANNER=clamav`. Without a scanner, files are stored with status `UNSCANNED` and visibly flagged; scanner errors keep files quarantined. — Done (CEO: approve deploying ClamAV in production).
+- **D-07** Tests use a dedicated `lumia_test` database with non-destructive `prisma migrate deploy`; tests generate unique data so no reset is needed. — Done.
+- **D-08** Next.js experimental `useOffline` auto-retry is NOT used (it could silently re-submit actions). Field offline drafts use an explicit device queue with idempotency keys. — Done.
+- **D-09** Integration interfaces (read-only lookups, award handover interface) default ON because they are explicitly authorized by the specification; every automation and AI switch defaults OFF. — Done.
+- **D-10** Handover steps can be executed manually by an authorized user when the corresponding automation is OFF (the integration interface must still be ON). Automations only change *who triggers* the step, never what data is transferred.
+- **D-11** Prisma CLI (dev tooling only) carries an upstream advisory in a transitive dependency (`effect` ReDoS in config parsing). Not part of the runtime. Re-evaluate when Prisma 7 migration is scheduled.
+
+## Restrictive defaults pending CEO decision
+- **D-20** Session lifetime: privileged roles 12 h absolute / 2 h idle; others 14 days absolute / 3 days idle. Lockout: 5 failures → 15 minutes. — CEO may adjust.
+- **D-21** Password policy: ≥ 12 chars, 3 of 4 character classes. — CEO may adjust.
+- **D-22** Retention policies: not configured (no records are ever auto-deleted). The CEO must define retention periods; LUMIA does not invent legal requirements. — CEO.
+- **D-23** Internal PO approval: CEO-only until the CEO configures delegated approval limits. — CEO.
+- **D-24** Currency conversion: none. Amounts in different currencies are never combined; reports group by currency. — CEO to approve a conversion policy if ever needed.

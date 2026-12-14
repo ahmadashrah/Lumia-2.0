@@ -1,0 +1,239 @@
+// LUMIA — Ashrah Painting Ltd.
+// Modular monolith. Table name prefixes declare data ownership:
+//   plat_*  Platform (identity, permissions, switches, audit, registry, files, providers, automations)
+//   ops_*   System A — Operations
+//   crm_*   System B — CRM
+//   tdr_*   System C — Tender & Estimating
+//   fin_*   System D — Finance
+// A module's code may only touch its own tables (enforced by tests/architecture.test.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── PLATFORM ─────────────────────────────
+
+enum Role {
+  CEO
+  EXECUTIVE
+  MANAGER
+  FINANCE
+  ESTIMATOR
+  C_AREA
+  FIELD
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+}
+
+model User {
+  id                 String     @id @default(cuid())
+  email              String     @unique
+  name               String
+  role               Role
+  status             UserStatus @default(ACTIVE)
+  passwordHash       String
+  mustChangePassword Boolean    @default(true)
+  mfaSecretEnc       String?
+  mfaEnabled         Boolean    @default(false)
+  mfaPendingSecretEnc String?
+  mfaLastUsedStep    Int?
+  passwordChangedAt  DateTime?
+  phone              String?
+  preferredLanguage  String     @default("en")
+  failedLoginCount   Int        @default(0)
+  lockedUntil        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  version            Int        @default(0)
+
+  sessions    Session[]
+  permissions PermissionGrant[] @relation("grantee")
+
+  @@map("plat_user")
+}
+
+model Session {
+  id            String    @id @default(cuid())
+  tokenHash     String    @unique
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mfaVerified   Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  revokedReason String?
+  ip            String?
+  userAgent     String?
+
+  @@index([userId])
+  @@map("plat_session")
+}
+
+model PermissionGrant {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation("grantee", fields: [userId], references: [id], onDelete: Cascade)
+  permission  String
+  grantedById String
+  grantedAt   DateTime @default(now())
+
+  @@unique([userId, permission])
+  @@map("plat_permission_grant")
+}
+
+enum SwitchCategory {
+  MODULE
+  INTEGRATION
+  AUTOMATION
+  AI
+  SECURITY
+  GLOBAL
+}
+
+/// Independent ON/OFF controls. Rows are seeded from src/lib/switches/catalog.ts.
+model SystemSwitch {
+  key         String         @id
+  category    SwitchCategory
+  label       String
+  description String
+  enabled     Boolean
+  reason      String?
+  updatedById String?
+  updatedAt   DateTime       @updatedAt
+  version     Int            @default(0)
+
+  @@map("plat_switch")
+}
+
+enum AuditResult {
+  SUCCESS
+  DENIED
+  FAILURE
+}
+
+/// Append-only. UPDATE/DELETE/TRUNCATE are blocked by a database trigger and each row is hash-chained.
+model AuditLog {
+  id                BigInt      @id @default(autoincrement())
+  occurredAt        DateTime    @default(now())
+  actorUserId       String?
+  actorName         String?
+  actorRole         String?
+  actorType         String // USER | SYSTEM | AUTOMATION
+  module            String // platform | ops | crm | tender | finance | integration
+  action            String
+  entityType        String?
+  entityId          String?
+  before            Json?
+  after             Json?
+  reason            String?
+  approval          Json?
+  result            AuditResult
+  correlationId     String
+  automationKey     String?
+  automationVersion String?
+  ip                String?
+  prevHash          String
+  hash              String
+
+  @@index([occurredAt])
+  @@index([module, action])
+  @@index([entityType, entityId])
+  @@index([actorUserId])
+  @@index([correlationId])
+  @@map("plat_audit_log")
+}
+
+/// Company-wide immutable project references (AP-YYYY-NNNN). Reference column is protected by trigger.
+model CompanyProject {
+  id          String                    @id @default(cuid())
+  reference   String                    @unique
+  year        Int
+  sequence    Int
+  title       String
+  createdAt   DateTime                  @default(now())
+  createdById String
+  mappings    ProjectReferenceMapping[]
+
+  @@unique([year, sequence])
+  @@map("plat_company_project")
+}
+
+model ProjectReferenceSequence {
+  year    Int @id
+  lastSeq Int @default(0)
+
+  @@map("plat_project_ref_seq")
+}
+
+/// Maps the company reference to each module's own independent identifier.
+model ProjectReferenceMapping {
+  id               String         @id @default(cuid())
+  companyProjectId String
+  companyProject   CompanyProject @relation(fields: [companyProjectId], references: [id])
+  module           String
+  recordType       String
+  recordId         String
+  createdAt        DateTime       @default(now())
+
+  @@unique([module, recordType, recordId])
+  @@unique([companyProjectId, module, recordType])
+  @@map("plat_project_ref_mapping")
+}
+
+enum FileScanStatus {
+  PENDING
+  CLEAN
+  UNSCANNED
+  INFECTED
+  REJECTED
+}
+
+/// Private blob registry. Bytes live in private storage (local dir or S3); never publicly addressable.
+model StoredFile {
+  id           String         @id @default(cuid())
+  storageKey   String         @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  scanStatus   FileScanStatus @default(PENDING)
+  scanDetail   String?
+  ownerModule  String
+  uploadedById String
+  uploadedAt   DateTime       @default(now())
+
+  @@index([sha256])
+  @@map("plat_stored_file")
+}
+
+model RateLimitBucket {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+
+  @@map("plat_rate_limit")
+}
+
+/// Configurable retention policies. LUMIA does not invent legal retention requirements: defaults are "not configured".
+model RetentionPolicy {
+  id            String   @id @default(cuid())
+  module        String
+  recordType    String
+  retentionDays Int?
+  notes         String?
+  updatedById   String
+  updatedAt     DateTime @updatedAt
+
+  @@unique([module, recordType])
+  @@map("plat_retention_policy")
+}

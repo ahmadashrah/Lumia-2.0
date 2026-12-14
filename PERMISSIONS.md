@@ -1,0 +1,54 @@
+# Access & approval matrix
+
+Source of truth in code: `src/modules/platform/permissions/catalog.ts`. Checks are server-side only (`can`, `requirePermission`, `requireCeo`).
+
+## Principles
+- **Deny by default.** New accounts have zero permissions. Suggested role templates exist but are applied only if the CEO explicitly ticks "apply template".
+- **CEO** implicitly holds every permission and is the only role that can: manage users/permissions, operate switches, trigger emergency shutdown or company-wide suspension, configure providers, approval limits and retention policies.
+- Each permission lists the **roles eligible** to hold it; the CEO cannot grant a permission to an ineligible role (e.g. Finance permissions to Field employees).
+- Changing a user's role removes ineligible permissions and revokes their sessions.
+- **Project scope (OPS):** users without `ops.projects.read_all` only see projects they are assigned to (as manager or employee).
+- Unauthorized page access renders 404 and is audited as `DENIED`.
+
+## Authentication
+| Control | Rule |
+|---|---|
+| MFA | Mandatory (TOTP) for CEO, Executive, Manager, Finance; enrollment forced at first sign-in; codes single-use |
+| Sessions | DB-backed, HMAC-hashed token; checked on every request; revoked on logout, password change, role change, suspension, termination, MFA reset |
+| Suspension | Immediate (all sessions revoked in the same transaction) |
+| Company lockdown | `security.company_lockdown` switch: every non-CEO session revoked and sign-in blocked |
+| Brute force | Rate limit per IP (30/5 min) and per email (10/15 min); 5 failures → 15-min lockout |
+
+## Permission catalogue
+| Key | Meaning | Eligible roles |
+|---|---|---|
+| platform.dashboard.read | Command Centre (read-only) | Executive |
+| platform.audit.read / .export | Search / export audit | Executive |
+| platform.jobs.manage | Recover integration jobs & messages | Executive |
+| ops.access | Open Operations | all staff |
+| ops.projects.read_all | See all projects | Executive, Manager |
+| ops.projects.manage | Projects, sites, documents, paint schedules, phases | Executive, Manager |
+| ops.schedule.manage | Assignments & authorized overrides | Executive, Manager |
+| ops.plans.manage | Create/publish daily plans | Executive, Manager |
+| ops.field.use | Own plans, acknowledgements, reports, photos | all staff |
+| ops.reports.read | Read employee reports | Executive, Manager |
+| ops.scores.manage | Manual points | Executive, Manager |
+| ops.client_reports.prepare | Prepare client report emails | Executive, Manager |
+| ops.client_reports.send | Approve & send client reports | Executive, Manager |
+| ops.ai.use | Request AI rewrite (only if AI switch ON) | Executive, Manager |
+| crm.read / crm.edit / crm.merge | View / edit / merge | read: office roles; edit+merge: Executive, Manager, C-Area |
+| tender.read / tender.edit | View / edit tenders | read: office roles; edit: Executive, Manager, Estimator |
+| tender.estimate.edit | Estimates & bid prices | Executive, Estimator |
+| tender.award | Mark Won & confirm handover | Executive |
+| tender.reminders.manage | Reminder rules | Executive, Estimator |
+| finance.read / finance.edit | View / record | Executive, Finance |
+| finance.budget.approve | Approve budget revisions | Executive, Finance |
+| finance.po.approve | Approve internal POs within personal limit | Executive, Finance, Manager |
+| finance.period.close | Close/reopen periods | Executive, Finance |
+| finance.closeout | Project financial closeout | Executive, Finance |
+| finance.change_orders.transfer | Send approved scope changes to OPS | Executive, Finance |
+
+## Approval rules
+- **Internal POs:** approver needs `finance.po.approve` **and** a CEO-configured approval limit ≥ PO total (per currency). Without configured limits only the CEO approves. Creator cannot approve their own PO.
+- **Client report emails:** approval binds to a hash of subject, body, recipients and attachments; any change invalidates approval.
+- **Switches:** CEO only, reason mandatory.

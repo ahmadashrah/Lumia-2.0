@@ -1,0 +1,63 @@
+# Architecture & data ownership
+
+## Shape
+Modular monolith: one Next.js application + one PostgreSQL database + one background worker process (`npm run worker`) for integration jobs, reminders and outbound messages.
+
+```
+src/
+  app/                    UI (server components) + server actions + route handlers. Never imports the DB.
+    (app)/                authenticated desktop shell (sidebar, search)
+    (app)/field/          field-employee mobile interface (also inside the shell, mobile-first)
+    login/                sign-in, MFA, password change
+    api/                  file download/upload, audit export, health
+  components/             design system (ui.tsx server-safe; client/* interactive)
+  lib/                    db client, money, errors, crypto, server session & action helpers
+  modules/
+    platform/             identity, sessions, permissions, switches, audit, project-reference registry,
+                          file registry & storage, providers, automations register, integration jobs, messages
+    ops/                  System A — owns ops_* tables
+    crm/                  System B — owns crm_* tables
+    tender/               System C — owns tdr_* tables
+    finance/              System D — owns fin_* tables
+    integration/          orchestrators (award handover, change orders) — call module interfaces only
+    dashboard/            CEO Command Centre read models — call module interfaces only, owns no tables
+scripts/                  worker, backup, restore
+tests/                    vitest suites (unit + DB integration) incl. architecture fitness tests
+```
+
+## Data ownership
+| Owner | Prefix | Authoritative records |
+|---|---|---|
+| Platform | `plat_` | users, sessions, grants, switches, audit, company project references + module mappings, stored file blobs, providers, automation register, integration jobs, outbound messages |
+| A — Operations | `ops_` | projects, sites, assignments, documents & revisions, paint schedules, phases, photos, daily plans + acknowledgements, employee reports + revisions, scores, client report drafts/approvals/AI runs, received scope changes |
+| B — CRM | `crm_` | companies, contacts, employment history, project-contact links, CRM documents (historical uploads), duplicates/merges, award registrations |
+| C — Tender | `tdr_` | tenders, folders/documents/versions, estimates + revisions, reminders, awards, handover operations |
+| D — Finance | `fin_` | financial projects, contract values & change orders, client POs, internal POs, budgets & revisions, expenses & allocations, supplier invoices, sales, client invoices, payments, holdbacks, periods |
+
+Rules:
+1. A module's code may only use Prisma delegates for its own prefix (`tests/architecture.test.ts`).
+2. Another module is reached only through its `interface.ts`, which validates permitted fields and checks the integration switch (`assertIntegrationEnabled`). ESLint `no-restricted-imports` enforces this.
+3. Records are referenced across modules by ID only (no foreign keys across prefixes), so modules stay independently switchable.
+4. Exactly one editable authoritative copy per business record. Other modules display read-only projections fetched through interfaces.
+
+## Request pipeline
+`page/action` → `requireAuth()` (session validated against DB every request: revoked? expired? idle? user ACTIVE? company lockdown?) → `Actor` → module service:
+`assertModuleEnabled` → permission check (+ project scope) → zod validation → `db.$transaction` (optimistic `version` checks where concurrent edits matter) → `recordAudit(tx, …)` in the same transaction.
+
+## Integration jobs (Phase 6)
+- `plat_integration_job`: kind, idempotency key (unique), correlation ID, automation key + version, payload (validated, permitted fields only), status `PENDING → RUNNING → SUCCEEDED | FAILED | SUSPENDED | CANCELLED`, bounded attempts with backoff.
+- Jobs are created inside the business transaction (transactional outbox). The worker claims with `FOR UPDATE SKIP LOCKED`.
+- Before every execution the worker re-checks the automation gate. If blocked → `SUSPENDED` with reason. Suspended jobs are **not** replayed automatically after reactivation; an authorized user must resume them.
+- Receivers are idempotent (unique source keys), so duplicate events never create duplicate records.
+
+## Outbound messages
+`plat_outbound_message` with statuses `QUEUED → SENDING → SENT | FAILED | UNCERTAIN`. A provider timeout after the request was sent yields `UNCERTAIN`; it is never retried automatically — an authorized user reconciles (confirm delivered / confirm not delivered → requeue).
+
+## Security
+- Server-side authorization on every action and page; 404 for unauthorized pages; DENIED audit rows.
+- Passwords: Argon2id. Session tokens: 256-bit random, stored as HMAC-SHA256.
+- Secrets (provider credentials, MFA seeds): AES-256-GCM with `LUMIA_MASTER_KEY`; never returned to the browser; `redactSecrets` applied to every audit payload.
+- Files: magic-byte allowlist, size limit, sanitized names, server-generated keys, private storage (local dir 0700/0600 or private S3 with SSE), malware scan with quarantine, download only through authorized route handlers.
+- Rate limiting in Postgres (works across instances). CSP, HSTS, frame-deny and nosniff headers.
+- Concurrency: transactions; atomic sequence allocation; unique constraints for idempotency; `version` columns for optimistic locking.
+- Backups: `scripts/backup.sh` (pg_dump custom format, encrypted with AES-256 via openssl, plus storage archive) and `scripts/restore.sh`; restoration is tested (TEST_REPORT.md).
