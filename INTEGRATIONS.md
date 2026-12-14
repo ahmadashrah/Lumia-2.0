@@ -6,9 +6,9 @@ Every interface lives in the owning module's `src/modules/<m>/interface.ts`, che
 | Switch | Direction | Permitted data | Interface |
 |---|---|---|---|
 | integration.a_b.project_contacts | A ↔ B | OPS project ↔ CRM contact IDs with role PM/Superintendent; contact display fields (name, company, email, phone) read-only | `crm/interface.getContactsBasic`, `getCompaniesBasic`, `searchCompanies`/`searchContacts` (OPS pickers), `validateProjectContact`; `ops/interface.listProjectsForContacts`, `listProjectsForCompanies` (CRM profiles) — implemented Phase 3 |
-| integration.b_c.client_lookup | B → C | Company/contact search results (id, names, email, phone, address) | `crm/interface.searchCompanies`, `searchContacts` (with `integration.b_c.client_lookup`) — implemented Phase 3, used by Tender in Phase 4 |
+| integration.b_c.client_lookup | B → C | Company/contact search results (id, names, email, phone, address) | `crm/interface.searchCompanies`, `searchContacts` (with `integration.b_c.client_lookup`) — implemented Phase 3, used by Tender (`tender/tenders.lookupClientCompanies/Contacts`) since Phase 4 |
 | integration.b_c.contact_create | C → B | Create a CRM contact (name, company, position, email, phone, role) by a user who also holds `crm.edit` | `crm/interface.createContactFromTender` — implemented Phase 3 |
-| integration.b_c.award_info | C → B | Tender references, estimate totals, award status/value for a company/contact (read-only) | `tender/interface.listTendersForCompany` |
+| integration.b_c.award_info | C → B | Tender references, estimate totals, award status/value for a company/contact (read-only) | `tender/interface.listTendersForCompanies` via `crm/related.tendersForCompany` — implemented Phase 4 (company pages; returns unavailable when OFF) |
 | integration.c_a.handover | C → A | Create/associate OPS project + site (Pending Setup), transfer selected approved documents | `ops/interface.receiveHandoverProject`, `receiveHandoverDocument` |
 | integration.c_b.award_registration | C → B | Award registration (company, contacts, project name, reference, awarded value) | `crm/interface.registerAward` |
 | integration.c_d.award | C → D | Confirmed award: reference, client, project, address, contract value + currency, awarded estimate summary, client PO number + document IDs | `finance/interface.receiveAward` |

@@ -1,14 +1,14 @@
 # Progress
 
-Current phase: **Phase 4 — Tender & Estimating** (next)
+Current phase: **Phase 5 — Finance** (next)
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Repository audit, architecture, DB foundation, auth, permissions, audit | ✅ Complete |
 | 2 | UI shell, OPS projects, scheduling, daily plans, employee reporting | ✅ Complete |
 | 3 | CRM | ✅ Complete |
-| 4 | Tender & Estimating | ⏳ Next |
-| 5 | Finance | Pending |
+| 4 | Tender & Estimating | ✅ Complete |
+| 5 | Finance | ⏳ Next |
 | 6 | Handovers, integrations, providers, reminders, recovery | Pending |
 | 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | Pending |
 | 8 | Testing, mobile, hardening, backup restore, deployment docs | Pending |
@@ -41,6 +41,16 @@ Current phase: **Phase 4 — Tender & Estimating** (next)
 - Global search page across OPS and CRM, scoped to each user's permissions.
 - Forms now keep user input after server-side rejections (D-15).
 
+## Phase 4 — completed
+- Shared libraries: `src/lib/money.ts` (decimal.js, half-even rounding, strict parsing, per-currency sums, n/a on zero denominators) and `src/lib/zoned-time.ts` (wall-clock + IANA zone → exact instant; ambiguous/non-existent detection).
+- Tender schema + migration `phase4_tender`: opportunities (projects that several contractors may invite us to), tenders (T-YYYY-NNNN, client company/estimator from CRM, internal estimator, invitation date, closing date/time/timezone, site visit, expected construction dates, scope, notes, status workflow with log, submitted price, awarded value), documents in 10 folders with version history, estimate revisions with lines, reminder rules and reminder jobs.
+- Multiple contractors on one project: one tender each, with separate documents, estimates and pricing; possible duplicate projects and repeat invitations need a written reason (D-32).
+- Estimating: labour / materials / equipment / subcontractor lines, overhead (% or fixed), markup, manual bid price, profit and margin; live preview; finalize stores server-computed totals; immutable final revisions; new revisions copy the latest (D-18). No AI.
+- Status workflow: Invited → Estimating → Submitted → Lost / Declined / Cancelled → Archived; Won only through the award workflow (D-33).
+- Deadline calendar (month agenda in each invitation's timezone), dashboard with overdue/countdown, reminder rules page; reminders recalculated and obsolete ones cancelled on every change (D-19). Sending stays OFF until Phase 6 worker + CEO switch.
+- C → B: CRM company pages show the company's tenders read-only (unavailable when Tender or the integration is OFF). Global search includes tenders. Tender files are served through the private file route with Tender access rules.
+
 ## Outstanding / carried forward
-- CRM display of authoritative tender/estimate/award records (C → B) and invoice references (D → B) — added with Phases 4–6 when those modules exist.
+- CRM display of invoice references (D → B) — Phase 5/6.
+- Award workflow, handover, reminder sending worker and providers — Phase 6. Creating a CRM contact from the tender screen (interface exists; UI deferred to Phase 6 handover work).
 - Client reports (AI writer) — Phase 7.

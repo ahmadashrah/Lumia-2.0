@@ -1,6 +1,7 @@
 import { isSwitchOn } from "@/modules/platform/switches/service";
 import type { Actor } from "@/modules/platform/context";
 import { listProjectsForCompanies, listProjectsForContacts, type OpsProjectRef } from "@/modules/ops/interface";
+import { listTendersForCompanies, type TenderRef } from "@/modules/tender/interface";
 import { crmGuard } from "./access";
 import { aliasIds } from "./interface";
 
@@ -18,4 +19,11 @@ export async function projectsForCompany(actor: Actor, companyId: string): Promi
   await crmGuard(actor, "crm.read", "company.projects", { type: "CrmCompany", id: companyId });
   if (!(await isSwitchOn("module.ops")) || !(await isSwitchOn("integration.a_b.project_contacts"))) return null;
   return listProjectsForCompanies(await aliasIds("COMPANY", companyId));
+}
+
+/** Tenders for a company come from System C (read-only). `null` when Tender or the C → B integration is OFF. */
+export async function tendersForCompany(actor: Actor, companyId: string): Promise<TenderRef[] | null> {
+  await crmGuard(actor, "crm.read", "company.tenders", { type: "CrmCompany", id: companyId });
+  if (!(await isSwitchOn("module.tender")) || !(await isSwitchOn("integration.b_c.award_info"))) return null;
+  return listTendersForCompanies(await aliasIds("COMPANY", companyId));
 }

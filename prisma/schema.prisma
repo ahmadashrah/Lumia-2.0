@@ -926,3 +926,263 @@ model CrmDuplicateDismissal {
   @@unique([kind, aId, bId])
   @@map("crm_duplicate_dismissal")
 }
+
+// ───────────────────────── System C — Tender & Estimating (tdr_) ─────────────────────────
+
+enum TdrStatus {
+  INVITED
+  IN_PROGRESS
+  SUBMITTED
+  WON
+  LOST
+  DECLINED
+  CANCELLED
+  ARCHIVED
+}
+
+enum TdrFolder {
+  INVITATION
+  DRAWINGS
+  SPECIFICATIONS
+  ADDENDUMS
+  TAKEOFFS
+  ESTIMATES
+  SUBMITTED_PRICING
+  CORRESPONDENCE
+  PURCHASE_ORDERS
+  HANDOVER
+}
+
+enum TdrEstimateStatus {
+  DRAFT
+  FINAL
+}
+
+enum TdrLineCategory {
+  LABOUR
+  MATERIALS
+  EQUIPMENT
+  SUBCONTRACTOR
+}
+
+enum TdrReminderStatus {
+  SCHEDULED
+  CANCELLED
+  SENT
+  FAILED
+  UNCERTAIN
+  SKIPPED
+}
+
+model TdrCounter {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("tdr_counter")
+}
+
+/// One construction opportunity. Several contractors may invite Ashrah to tender on it; each invitation is a separate TdrTender.
+model TdrOpportunity {
+  id                String      @id @default(cuid())
+  projectName       String
+  normalizedName    String
+  addressLine1      String?
+  addressLine2      String?
+  city              String?
+  region            String?
+  postalCode        String?
+  normalizedAddress String?
+  notes             String?
+  createdById       String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  version           Int         @default(0)
+  tenders           TdrTender[]
+
+  @@index([normalizedName])
+  @@index([normalizedAddress])
+  @@map("tdr_opportunity")
+}
+
+model TdrTender {
+  id                      String         @id @default(cuid())
+  /// Unique tender ID, e.g. T-2026-0007. Never reused.
+  code                    String         @unique
+  opportunityId           String
+  opportunity             TdrOpportunity @relation(fields: [opportunityId], references: [id])
+  /// CRM company that invited us (System B owns the record).
+  clientCompanyId         String?
+  /// CRM contact: the client's estimator.
+  clientContactId         String?
+  estimatorId             String?
+  invitationDate          DateTime?      @db.Date
+  /// Exact closing instant (UTC) + the timezone and wall-clock time as entered.
+  closingAt               DateTime
+  closingTimezone         String
+  closingLocal            String
+  siteVisitAt             DateTime?
+  siteVisitNotes          String?
+  expectedStart           DateTime?      @db.Date
+  expectedEnd             DateTime?      @db.Date
+  scope                   String?
+  notes                   String?
+  status                  TdrStatus      @default(INVITED)
+  statusReason            String?
+  submittedAt             DateTime?
+  submittedRevisionId     String?
+  submittedPrice          Decimal?       @db.Decimal(18, 2)
+  submittedCurrency       String?
+  awardedValue            Decimal?       @db.Decimal(18, 2)
+  awardedCurrency         String?
+  duplicateOverrideReason String?
+  createdById             String
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  version                 Int            @default(0)
+
+  documents TdrDocument[]
+  estimates TdrEstimateRevision[]
+  reminders TdrReminder[]
+  statusLog TdrStatusChange[]
+
+  @@index([status, closingAt])
+  @@index([clientCompanyId])
+  @@index([estimatorId])
+  @@map("tdr_tender")
+}
+
+model TdrStatusChange {
+  id          String    @id @default(cuid())
+  tenderId    String
+  tender      TdrTender @relation(fields: [tenderId], references: [id])
+  fromStatus  TdrStatus
+  toStatus    TdrStatus
+  reason      String?
+  changedById String
+  changedAt   DateTime  @default(now())
+
+  @@index([tenderId])
+  @@map("tdr_status_change")
+}
+
+model TdrDocument {
+  id          String               @id @default(cuid())
+  tenderId    String
+  tender      TdrTender            @relation(fields: [tenderId], references: [id])
+  folder      TdrFolder
+  title       String
+  archived    Boolean              @default(false)
+  createdById String
+  createdAt   DateTime             @default(now())
+  versions    TdrDocumentVersion[]
+
+  @@unique([tenderId, folder, title])
+  @@map("tdr_document")
+}
+
+model TdrDocumentVersion {
+  id           String      @id @default(cuid())
+  documentId   String
+  document     TdrDocument @relation(fields: [documentId], references: [id])
+  version      Int
+  fileId       String
+  notes        String?
+  uploadedById String
+  uploadedAt   DateTime    @default(now())
+
+  @@unique([documentId, version])
+  @@index([fileId])
+  @@map("tdr_document_version")
+}
+
+/// Estimate revisions: a FINAL revision is immutable. Each new revision starts as a copy.
+model TdrEstimateRevision {
+  id             String            @id @default(cuid())
+  tenderId       String
+  tender         TdrTender         @relation(fields: [tenderId], references: [id])
+  revision       Int
+  status         TdrEstimateStatus @default(DRAFT)
+  currency       String
+  overheadMode   String            @default("PERCENT")
+  overheadValue  Decimal           @default(0) @db.Decimal(18, 4)
+  markupPercent  Decimal           @default(0) @db.Decimal(9, 4)
+  /// Bid price entered by the estimator; null = use the calculated bid.
+  manualBidPrice Decimal?          @db.Decimal(18, 2)
+  /// Totals stored when finalized (computed by the same conventional calculation as the UI).
+  directCost     Decimal?          @db.Decimal(18, 2)
+  overheadAmount Decimal?          @db.Decimal(18, 2)
+  totalCost      Decimal?          @db.Decimal(18, 2)
+  markupAmount   Decimal?          @db.Decimal(18, 2)
+  calculatedBid  Decimal?          @db.Decimal(18, 2)
+  bidPrice       Decimal?          @db.Decimal(18, 2)
+  notes          String?
+  documentId     String?
+  createdById    String
+  createdAt      DateTime          @default(now())
+  finalizedById  String?
+  finalizedAt    DateTime?
+  version        Int               @default(0)
+  lines          TdrEstimateLine[]
+
+  @@unique([tenderId, revision])
+  @@map("tdr_estimate_revision")
+}
+
+model TdrEstimateLine {
+  id          String              @id @default(cuid())
+  revisionId  String
+  revision    TdrEstimateRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  category    TdrLineCategory
+  description String
+  quantity    Decimal             @db.Decimal(18, 4)
+  unit        String?
+  unitCost    Decimal             @db.Decimal(18, 4)
+  amount      Decimal             @db.Decimal(18, 2)
+  sortOrder   Int                 @default(0)
+
+  @@index([revisionId])
+  @@map("tdr_estimate_line")
+}
+
+/// Configurable internal reminder rules (who and when), maintained by tender.reminders.manage.
+model TdrReminderRule {
+  id              String   @id @default(cuid())
+  name            String
+  kind            String   @default("SUBMISSION")
+  offsetMinutes   Int
+  channel         String
+  notifyEstimator Boolean  @default(true)
+  extraUserIds    String[]
+  active          Boolean  @default(true)
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("tdr_reminder_rule")
+}
+
+/// Scheduled reminder jobs, recalculated when deadlines, estimators or rules change. Sending happens in the worker (automation switch, default OFF).
+model TdrReminder {
+  id              String            @id @default(cuid())
+  tenderId        String
+  tender          TdrTender         @relation(fields: [tenderId], references: [id])
+  ruleId          String
+  kind            String
+  channel         String
+  recipientUserId String
+  dueAt           DateTime
+  /// Deadline the reminder was calculated from (so a changed deadline is detectable).
+  basisAt         DateTime
+  status          TdrReminderStatus @default(SCHEDULED)
+  statusReason    String?
+  idempotencyKey  String            @unique
+  attempts        Int               @default(0)
+  lastAttemptAt   DateTime?
+  providerRef     String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([status, dueAt])
+  @@index([tenderId])
+  @@map("tdr_reminder")
+}

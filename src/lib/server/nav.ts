@@ -21,6 +21,7 @@ export const IMPLEMENTED_ROUTES = new Set<string>([
   "/field",
   "/ops", "/ops/projects", "/ops/schedule", "/ops/plans", "/ops/reports", "/ops/scores",
   "/crm", "/crm/companies", "/crm/contacts", "/crm/duplicates", "/search",
+  "/tender", "/tender/list", "/tender/calendar", "/tender/reminders",
   "/admin/users", "/admin/switches", "/admin/audit", "/account",
 ]);
 
@@ -58,7 +59,7 @@ export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: 
   if (can(actor, "crm.read"))
     main.push({ href: "/crm", label: "CRM", icon: "users", tone: "crm", disabled: !sw["module.crm"], children: [{ href: "/crm/companies", label: "Companies" }, { href: "/crm/contacts", label: "Contacts" }, { href: "/crm/duplicates", label: "Duplicates" }] });
   if (can(actor, "tender.read"))
-    main.push({ href: "/tender", label: "Tenders", icon: "file", tone: "tender", disabled: !sw["module.tender"], children: [{ href: "/tender/list", label: "All tenders" }, { href: "/tender/calendar", label: "Deadline calendar" }, { href: "/tender/awards", label: "Awards & handovers" }] });
+    main.push({ href: "/tender", label: "Tenders", icon: "file", tone: "tender", disabled: !sw["module.tender"], children: [{ href: "/tender/list", label: "All tenders" }, { href: "/tender/calendar", label: "Deadline calendar" }, { href: "/tender/reminders", label: "Reminder rules" }, { href: "/tender/awards", label: "Awards & handovers" }] });
   if (can(actor, "finance.read"))
     main.push({
       href: "/finance",

@@ -5,6 +5,8 @@ import { FileLink } from "@/components/file-link";
 import { Picker } from "@/components/client/picker";
 import { INTERACTION_KINDS, DOC_CATEGORIES } from "@/modules/crm/records";
 import type { OpsProjectRef } from "@/modules/ops/interface";
+import type { TenderRef } from "@/modules/tender/interface";
+import { formatMoney } from "@/lib/money";
 import { addInteractionAction, crmDocumentLookupAction, linkDocumentAction, unlinkDocumentAction, uploadDocumentAction } from "./actions";
 import { INTERACTION_LABEL } from "./labels";
 
@@ -134,6 +136,33 @@ export function ProjectsCard({ projects, title = "Operations projects" }: { proj
                 <td className="font-mono text-xs">{p.reference ?? "—"}</td>
                 <td>{p.role ? (p.role === "PROJECT_MANAGER" ? "Project manager" : "Superintendent") : "Client"}{p.removed && <span className="block text-xs">(no longer linked)</span>}</td>
                 <td><StatusBadge status={p.status} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+export function TendersCard({ tenders }: { tenders: TenderRef[] | null }) {
+  return (
+    <Card title="Tenders" subtitle="Read-only, from System C through the authorized C → B interface." padded={false}>
+      {tenders === null ? (
+        <div className="p-5"><Unavailable reason="Tender & Estimating or the C → B integration is switched off." /></div>
+      ) : tenders.length === 0 ? (
+        <div className="p-5"><EmptyState title="No tenders from this company" /></div>
+      ) : (
+        <table className="table-base">
+          <thead><tr><th>Tender</th><th>Closing</th><th>Submitted</th><th>Awarded</th><th>Status</th></tr></thead>
+          <tbody>
+            {tenders.map((t) => (
+              <tr key={t.id}>
+                <td><Link className="font-medium hover:underline" href={`/tender/${t.id}`}>{t.projectName}</Link><span className="block font-mono text-xs text-slate-500">{t.code}</span></td>
+                <td className="text-sm">{fmtDate(t.closingAt)}</td>
+                <td className="text-sm">{t.submittedPrice && t.submittedCurrency ? formatMoney(t.submittedPrice, t.submittedCurrency) : "—"}</td>
+                <td className="text-sm">{t.awardedValue && t.awardedCurrency ? formatMoney(t.awardedValue, t.awardedCurrency) : "—"}</td>
+                <td><StatusBadge status={t.status} /></td>
               </tr>
             ))}
           </tbody>

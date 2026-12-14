@@ -68,6 +68,8 @@ await shot("contact");
 // OPS: set client + link PM through A ↔ B card
 await page.goto(`${base}/ops/projects/${projectId}`);
 const clientForm = page.locator("form", { has: page.locator("input[name=companyId]") });
+// Re-runs: the project may already have a client selected from an earlier run.
+if (await clientForm.locator("button[aria-label='Clear selection']").count()) await clientForm.locator("button[aria-label='Clear selection']").click();
 await clientForm.locator("input[placeholder='Search CRM companies']").fill(`Smoke Builders ${tag}`);
 await page.locator("[role=option]", { hasText: `Smoke Builders ${tag} Ltd` }).first().click();
 await clientForm.locator("button[type=submit]").click();

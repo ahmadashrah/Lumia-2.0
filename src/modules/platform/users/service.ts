@@ -193,6 +193,7 @@ export async function getUsersBasic(ids: string[]) {
 }
 
 /** Users holding a permission (explicitly) plus the CEO. Used to route notifications. */
-export async function usersWithPermission(permission: string) {
-  return db.user.findMany({ where: { status: "ACTIVE", OR: [{ role: "CEO" }, { permissions: { some: { permission } } }] }, select: { id: true, name: true, email: true, phone: true, role: true } });
+export async function usersWithPermission(permission: string | string[]) {
+  const perms = Array.isArray(permission) ? permission : [permission];
+  return db.user.findMany({ where: { status: "ACTIVE", OR: [{ role: "CEO" }, { permissions: { some: { permission: { in: perms } } } }] }, select: { id: true, name: true, email: true, phone: true, role: true }, orderBy: { name: "asc" } });
 }

@@ -67,3 +67,24 @@ Mandatory scenarios covered in Phase 3: duplicate clients ✅ (name variants, ph
 2. Error lists showed raw field keys (e.g. `duplicateOverrideReason`) — keys are now humanized.
 3. Test data used fixed phone numbers, so a second test run found duplicates from the first — tests now generate unique numbers (suite verified on two consecutive runs).
 
+## Phase 4 — 2026-12-14
+Commands: `npx vitest run` (twice consecutively), `npx tsc --noEmit`, `npx eslint .`, `npx next build`, `node e2e/smoke-phase4-tender.mjs` (desktop, CEO), regression `node e2e/smoke-phase3-crm.mjs`.
+
+| Suite | Result |
+|---|---|
+| tests/tender.test.ts (8) | ✅ pass |
+| tests/lib.money-time.test.ts (9) | ✅ pass |
+| Earlier suites (63) | ✅ pass |
+| **Total** | **80 / 80 passed (2 consecutive runs)** |
+| Typecheck / Lint / Build | ✅ clean |
+| E2E Tender smoke | ✅ 15/15: ambiguous DST closing time rejected with explanation and input kept; tender created after explicit choice; re-saving keeps the choice; bulk upload + same-name re-upload creates version 2; live estimate calc (500 / 550 / 660); finalize stores server totals; submission records the price; second contractor on the same project; project page lists both; calendar; reminder rule; CRM company "Tenders" tab; global search; 0 console errors |
+| E2E CRM regression (Phase 3) | ✅ 9/9 |
+
+Mandatory scenarios covered in Phase 4: multiple contractors bidding on one project ✅, changed tender deadlines ✅ (obsolete reminders cancelled with reason, new ones scheduled, no churn when unchanged), ambiguous / non-existent / invalid timezone values ✅, reminders cancelled for declined tenders and never scheduled in the past ✅, zero-value calculations ✅ (margin n/a), unauthorized access ✅ (DENIED audited), unavailable modules ✅ (Tender OFF; CRM lookup OFF; C → B OFF shows unavailable), concurrent edits ✅ (optimistic versions on tenders and estimates).
+
+### Defects found and fixed in Phase 4
+1. Reminder recalculation read the platform user table directly, violating module data ownership (caught by the architecture test) — now uses the platform users service.
+2. Editing a tender whose closing time is ambiguous would have been rejected because the form did not remember which occurrence was chosen — the edit form now pre-selects it (unit + E2E test).
+3. Test data used a fixed site address, so a second run matched the first run's project as a possible duplicate — tests now use unique addresses.
+4. The CRM E2E smoke failed on re-runs because the sample project already had a client selected — the script now clears an existing selection first.
+
