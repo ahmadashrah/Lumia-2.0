@@ -15,7 +15,7 @@ class LocalDriver implements StorageDriver {
   constructor(private root: string) {}
   private resolve(key: string) {
     if (!/^[a-z0-9/_-]+$/i.test(key) || key.includes("..")) throw new Error("Invalid storage key");
-    return path.join(this.root, key);
+    return path.join(/*turbopackIgnore: true*/ this.root, key);
   }
   async put(key: string, bytes: Buffer) {
     const p = this.resolve(key);
@@ -61,7 +61,7 @@ export function getStorage(): StorageDriver {
     if (!process.env.S3_BUCKET) throw new Error("S3_BUCKET is required when STORAGE_DRIVER=s3");
     driver = new S3Driver(process.env.S3_BUCKET);
   } else {
-    driver = new LocalDriver(path.resolve(process.env.STORAGE_LOCAL_DIR || "./storage"));
+    driver = new LocalDriver(path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_LOCAL_DIR || "./storage"));
   }
   return driver;
 }

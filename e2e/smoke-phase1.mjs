@@ -30,7 +30,8 @@ if (page.url().includes("mfa-setup")) {
 }
 await page.waitForTimeout(1500);
 console.log("after-mfa url:", page.url());
-for (const path of ["/admin/users", "/admin/switches", "/admin/audit", "/account"]) {
+const PATHS = process.env.SMOKE_PATHS ? process.env.SMOKE_PATHS.split(",") : ["/admin/users", "/admin/switches", "/admin/audit", "/account"];
+for (const path of PATHS) {
   await page.goto(base + path);
   await page.waitForLoadState("load");
   const h1 = await page.locator("h1").first().innerText();

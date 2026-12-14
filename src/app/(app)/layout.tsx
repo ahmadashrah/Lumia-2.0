@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { Search } from "lucide-react";
 import { requireAuth } from "@/lib/server/session";
-import { buildNav } from "@/lib/server/nav";
+import { buildNav, isImplemented } from "@/lib/server/nav";
 import { Sidebar } from "@/components/client/sidebar";
 import { ThemeToggle } from "@/components/client/theme-toggle";
 import { logoutAction } from "@/app/login/actions";
@@ -18,10 +18,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar main={nav.main} admin={nav.admin} initialCollapsed={collapsed} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/85 px-4 ps-14 backdrop-blur md:ps-4 dark:border-navy-800 dark:bg-navy-900/85">
-          <form action="/search" className="relative max-w-md flex-1">
-            <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input name="q" placeholder="Search projects, clients, tenders…" className="input ps-9" aria-label="Search" />
-          </form>
+          {isImplemented("/search") && user.role !== "FIELD" ? (
+            <form action="/search" className="relative max-w-md flex-1">
+              <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input name="q" placeholder="Search projects, clients, tenders…" className="input ps-9" aria-label="Search" />
+            </form>
+          ) : (
+            <div className="flex-1" />
+          )}
           <div className="ms-auto flex items-center gap-1">
             <ThemeToggle initial={theme} />
             <Link href="/account" className="hidden items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-100 sm:flex dark:hover:bg-navy-800">

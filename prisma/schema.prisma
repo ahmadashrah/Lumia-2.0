@@ -237,3 +237,448 @@ model RetentionPolicy {
   @@unique([module, recordType])
   @@map("plat_retention_policy")
 }
+
+// ───────────────────────────── SYSTEM A — OPERATIONS ─────────────────────────────
+
+enum OpsProjectStatus {
+  PENDING_SETUP
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+model OpsCounter {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("ops_counter")
+}
+
+model OpsProject {
+  id               String           @id @default(cuid())
+  code             String           @unique
+  name             String
+  status           OpsProjectStatus @default(PENDING_SETUP)
+  description      String?
+  /// CRM company id (System B owns the record; displayed through the CRM interface).
+  clientCompanyId  String?
+  /// Platform registry link + immutable reference copy (immutable, therefore safe to display).
+  companyProjectId String?          @unique
+  companyReference String?
+  sourceTenderId   String?          @unique
+  plannedStart     DateTime?        @db.Date
+  plannedEnd       DateTime?        @db.Date
+  actualStart      DateTime?        @db.Date
+  actualEnd        DateTime?        @db.Date
+  completionOverrideReason String?
+  createdById      String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  version          Int              @default(0)
+
+  sites       OpsSite[]
+  members     OpsProjectMember[]
+  contacts    OpsProjectContact[]
+  phases      OpsPhase[]
+  documents   OpsDocument[]
+  paintItems  OpsPaintItem[]
+  photos      OpsPhoto[]
+  assignments OpsAssignment[]
+  plans       OpsDailyPlan[]
+  reports     OpsReport[]
+  scopeChanges OpsScopeChange[]
+
+  @@index([status])
+  @@map("ops_project")
+}
+
+model OpsSite {
+  id           String     @id @default(cuid())
+  projectId    String
+  project      OpsProject @relation(fields: [projectId], references: [id])
+  name         String
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  region       String?
+  postalCode   String?
+  country      String     @default("Canada")
+  instructions String?
+  isPrimary    Boolean    @default(false)
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([projectId])
+  @@map("ops_site")
+}
+
+enum OpsMemberRole {
+  MANAGER
+  EMPLOYEE
+}
+
+model OpsProjectMember {
+  id        String        @id @default(cuid())
+  projectId String
+  project   OpsProject    @relation(fields: [projectId], references: [id])
+  userId    String
+  role      OpsMemberRole
+  addedById String
+  addedAt   DateTime      @default(now())
+  removedAt DateTime?
+
+  @@index([userId])
+  @@index([projectId])
+  @@map("ops_project_member")
+}
+
+enum OpsContactRole {
+  PROJECT_MANAGER
+  SUPERINTENDENT
+}
+
+/// A ↔ B association: CRM contact (owned by CRM) linked to an OPS project in a site role.
+model OpsProjectContact {
+  id           String         @id @default(cuid())
+  projectId    String
+  project      OpsProject     @relation(fields: [projectId], references: [id])
+  crmContactId String
+  role         OpsContactRole
+  addedById    String
+  addedAt      DateTime       @default(now())
+  removedAt    DateTime?
+
+  @@index([crmContactId])
+  @@index([projectId])
+  @@map("ops_project_contact")
+}
+
+enum OpsPhaseStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETE
+}
+
+model OpsPhase {
+  id              String         @id @default(cuid())
+  projectId       String
+  project         OpsProject     @relation(fields: [projectId], references: [id])
+  name            String
+  sortOrder       Int            @default(0)
+  plannedStart    DateTime?      @db.Date
+  plannedEnd      DateTime?      @db.Date
+  actualStart     DateTime?      @db.Date
+  actualEnd       DateTime?      @db.Date
+  percentComplete Int            @default(0)
+  status          OpsPhaseStatus @default(NOT_STARTED)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  version         Int            @default(0)
+  progressLog     OpsPhaseProgress[]
+
+  @@index([projectId])
+  @@map("ops_phase")
+}
+
+/// Manually entered progress history. Never computed by AI.
+model OpsPhaseProgress {
+  id        String   @id @default(cuid())
+  phaseId   String
+  phase     OpsPhase @relation(fields: [phaseId], references: [id])
+  percent   Int
+  note      String?
+  byUserId  String
+  createdAt DateTime @default(now())
+
+  @@map("ops_phase_progress")
+}
+
+model OpsAssignment {
+  id             String     @id @default(cuid())
+  projectId      String
+  project        OpsProject @relation(fields: [projectId], references: [id])
+  siteId         String?
+  phaseId        String?
+  userId         String
+  startDate      DateTime   @db.Date
+  endDate        DateTime   @db.Date
+  notes          String?
+  overrideReason String?
+  overrideById   String?
+  createdById    String
+  createdAt      DateTime   @default(now())
+  cancelledAt    DateTime?
+  cancelledById  String?
+
+  @@index([userId, startDate, endDate])
+  @@index([projectId])
+  @@map("ops_assignment")
+}
+
+enum OpsDocCategory {
+  DRAWING
+  SPECIFICATION
+  ADDENDUM
+  PAINT_SCHEDULE
+  SAFETY
+  OTHER
+}
+
+model OpsDocument {
+  id           String         @id @default(cuid())
+  projectId    String
+  project      OpsProject     @relation(fields: [projectId], references: [id])
+  siteId       String?
+  category     OpsDocCategory
+  title        String
+  /// "manual" or "tender-handover"
+  source       String         @default("manual")
+  sourceRef    String?        @unique
+  archived     Boolean        @default(false)
+  createdById  String
+  createdAt    DateTime       @default(now())
+  revisions    OpsDocumentRevision[]
+
+  @@index([projectId])
+  @@map("ops_document")
+}
+
+model OpsDocumentRevision {
+  id           String      @id @default(cuid())
+  documentId   String
+  document     OpsDocument @relation(fields: [documentId], references: [id])
+  revision     Int
+  label        String?
+  fileId       String
+  notes        String?
+  uploadedById String
+  uploadedAt   DateTime    @default(now())
+
+  @@unique([documentId, revision])
+  @@index([fileId])
+  @@map("ops_document_revision")
+}
+
+model OpsPaintItem {
+  id           String     @id @default(cuid())
+  projectId    String
+  project      OpsProject @relation(fields: [projectId], references: [id])
+  siteId       String?
+  location     String
+  surface      String?
+  manufacturer String?
+  product      String
+  colourName   String?
+  colourCode   String?
+  finish       String?
+  coats        Int?
+  notes        String?
+  sortOrder    Int        @default(0)
+  archived     Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([projectId])
+  @@map("ops_paint_item")
+}
+
+model OpsPhoto {
+  id                String     @id @default(cuid())
+  projectId         String
+  project           OpsProject @relation(fields: [projectId], references: [id])
+  siteId            String?
+  reportId          String?
+  report            OpsReport? @relation(fields: [reportId], references: [id])
+  fileId            String
+  caption           String?
+  clientUploadId    String?    @unique
+  uploadedById      String
+  uploadedAt        DateTime   @default(now())
+  approvedForClient Boolean    @default(false)
+  approvedById      String?
+
+  @@index([projectId])
+  @@index([fileId])
+  @@map("ops_photo")
+}
+
+enum OpsPlanStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+}
+
+model OpsDailyPlan {
+  id             String        @id @default(cuid())
+  projectId      String
+  project        OpsProject    @relation(fields: [projectId], references: [id])
+  siteId         String?
+  planDate       DateTime      @db.Date
+  status         OpsPlanStatus @default(DRAFT)
+  /// Published version number (0 = never published). Acknowledgements bind to a version.
+  publishedVersion Int         @default(0)
+  hasUnpublishedChanges Boolean @default(true)
+  notes          String?
+  createdById    String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  version        Int           @default(0)
+
+  tasks     OpsPlanTask[]
+  assignees OpsPlanAssignee[]
+  documents OpsPlanDocument[]
+  versions  OpsPlanVersion[]
+  acks      OpsPlanAck[]
+
+  @@index([projectId, planDate])
+  @@index([planDate])
+  @@map("ops_daily_plan")
+}
+
+enum OpsPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model OpsPlanTask {
+  id              String       @id @default(cuid())
+  planId          String
+  plan            OpsDailyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  description     String
+  workArea        String?
+  priority        OpsPriority  @default(MEDIUM)
+  expectedOutcome String?
+  assigneeIds     String[]
+  sortOrder       Int          @default(0)
+
+  @@map("ops_plan_task")
+}
+
+model OpsPlanAssignee {
+  id     String       @id @default(cuid())
+  planId String
+  plan   OpsDailyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  userId String
+
+  @@unique([planId, userId])
+  @@index([userId])
+  @@map("ops_plan_assignee")
+}
+
+model OpsPlanDocument {
+  id                String       @id @default(cuid())
+  planId            String
+  plan              OpsDailyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  opsDocumentId     String
+
+  @@unique([planId, opsDocumentId])
+  @@map("ops_plan_document")
+}
+
+/// Immutable snapshot of what was published, so acknowledgements are tied to exact content.
+model OpsPlanVersion {
+  id            String       @id @default(cuid())
+  planId        String
+  plan          OpsDailyPlan @relation(fields: [planId], references: [id])
+  version       Int
+  snapshot      Json
+  changeNote    String?
+  publishedById String
+  publishedAt   DateTime     @default(now())
+
+  @@unique([planId, version])
+  @@map("ops_plan_version")
+}
+
+model OpsPlanAck {
+  id             String       @id @default(cuid())
+  planId         String
+  plan           OpsDailyPlan @relation(fields: [planId], references: [id])
+  version        Int
+  userId         String
+  statement      String
+  acknowledgedAt DateTime     @default(now())
+  ip             String?
+  userAgent      String?
+
+  @@unique([planId, version, userId])
+  @@map("ops_plan_ack")
+}
+
+model OpsReport {
+  id                 String     @id @default(cuid())
+  projectId          String
+  project            OpsProject @relation(fields: [projectId], references: [id])
+  siteId             String?
+  planId             String?
+  authorId           String
+  reportDate         DateTime   @db.Date
+  language           String     @default("en")
+  workCompleted      String
+  workRemaining      String?
+  problems           String?
+  notes              String?
+  clientSubmissionId String     @unique
+  currentRevision    Int        @default(1)
+  submittedAt        DateTime   @default(now())
+  revisions          OpsReportRevision[]
+  photos             OpsPhoto[]
+
+  @@index([projectId, reportDate])
+  @@index([authorId, reportDate])
+  @@map("ops_report")
+}
+
+/// Revision 1 is the original submission; later revisions never overwrite it.
+model OpsReportRevision {
+  id            String    @id @default(cuid())
+  reportId      String
+  report        OpsReport @relation(fields: [reportId], references: [id])
+  revision      Int
+  language      String
+  workCompleted String
+  workRemaining String?
+  problems      String?
+  notes         String?
+  reason        String?
+  editedById    String
+  editedAt      DateTime  @default(now())
+
+  @@unique([reportId, revision])
+  @@map("ops_report_revision")
+}
+
+/// Manual points only. Entries are never edited: corrections are new entries that reverse earlier ones.
+model OpsScoreEntry {
+  id                String   @id @default(cuid())
+  userId            String
+  points            Int
+  reason            String
+  responsibleUserId String
+  projectId         String?
+  evidenceFileId    String?
+  reversesEntryId   String?  @unique
+  createdAt         DateTime @default(now())
+
+  @@index([userId])
+  @@map("ops_score_entry")
+}
+
+/// Approved operational scope changes received from Finance (D → A). Read-only in OPS except acknowledgement.
+model OpsScopeChange {
+  id              String     @id @default(cuid())
+  projectId       String
+  project         OpsProject @relation(fields: [projectId], references: [id])
+  sourceKey       String     @unique
+  title           String
+  description     String
+  approvedAt      DateTime
+  receivedAt      DateTime   @default(now())
+  acknowledgedById String?
+  acknowledgedAt  DateTime?
+
+  @@map("ops_scope_change")
+}

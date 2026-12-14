@@ -1,12 +1,12 @@
 # Progress
 
-Current phase: **Phase 2 — OPS module** (next)
+Current phase: **Phase 3 — CRM** (next)
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Repository audit, architecture, DB foundation, auth, permissions, audit | ✅ Complete |
-| 2 | UI shell, OPS projects, scheduling, daily plans, employee reporting | ⏳ Next |
-| 3 | CRM | Pending |
+| 2 | UI shell, OPS projects, scheduling, daily plans, employee reporting | ✅ Complete |
+| 3 | CRM | ⏳ Next |
 | 4 | Tender & Estimating | Pending |
 | 5 | Finance | Pending |
 | 6 | Handovers, integrations, providers, reminders, recovery | Pending |
@@ -25,6 +25,14 @@ Current phase: **Phase 2 — OPS module** (next)
 - UI: design tokens, component library, login/MFA/password pages, app shell (collapsible sidebar, search box, theme toggle), Users & permissions, Switches, Audit log, My account.
 - Docs: CLAUDE, REQUIREMENTS, ARCHITECTURE, INTEGRATIONS, PERMISSIONS, FINANCIAL_RULES, DECISIONS, README.
 
+## Phase 2 — completed
+- OPS schema + migration `phase2_ops`: projects (OPS-#### code, status workflow, optimistic versioning), sites, members, CRM contact links, phases with manually entered progress + log, assignments (conflict detection, documented override), documents with revisions, paint schedule, photos (idempotent upload), daily plans (draft → published snapshots, versions, acknowledgements per version), employee reports with preserved revisions, scoreboard with reversals.
+- Project scope: managers see only their projects unless granted `ops.projects.read_all`; out-of-scope access returns Not Found and is audited as DENIED.
+- Manager UI: Operations overview (needs-attention: missing acknowledgements, missing reports, incomplete phases), Projects list/new/detail (overview, phases, documents, paint, photos, activity tabs), Schedule (day/week/month/timeline with overlap flags), Daily plans (editor, publish/revise with change note, acknowledgement tracker, version history), Employee reports (list/detail with revisions), Scoreboard.
+- Field mobile UI (English + Arabic RTL): My Work Today home (project, site address, manager call button, plan + acknowledgement state, Upload Photos, Submit Daily Report, Drawings, Paint Colours, My Score, My Reports — each ≤ 2 taps), plan reading + acknowledgement, daily report form with on-device drafts and explicit offline queue, camera photo capture with device queue, drawings, paint colours, score history, own reports with revisions.
+- Private file route `/api/files/[id]` with per-module access resolvers.
+
 ## Outstanding / carried forward
-- Global search page (`/search`) — Phase 3 (needs module data).
-- Sidebar links to later-phase modules are visible but those routes arrive in their phases.
+- Global search page (`/search`) — Phase 3 (needs module data). Hidden until then (D-13).
+- Project contacts card shows linked CRM contacts count only; full CRM lookup arrives with Phase 3.
+- Client reports (AI writer) — Phase 7.

@@ -13,6 +13,26 @@ export interface NavItem {
   children?: Array<{ href: string; label: string }>;
 }
 
+/**
+ * Routes that exist in the current build. Navigation never shows a link that would 404:
+ * each phase adds its routes here when they are implemented.
+ */
+export const IMPLEMENTED_ROUTES = new Set<string>([
+  "/field",
+  "/ops", "/ops/projects", "/ops/schedule", "/ops/plans", "/ops/reports", "/ops/scores",
+  "/admin/users", "/admin/switches", "/admin/audit", "/account",
+]);
+
+export function isImplemented(href: string) {
+  return IMPLEMENTED_ROUTES.has(href);
+}
+
+function onlyImplemented(items: NavItem[]): NavItem[] {
+  return items
+    .filter((i) => isImplemented(i.href))
+    .map((i) => (i.children ? { ...i, children: i.children.filter((c) => isImplemented(c.href)) } : i));
+}
+
 export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: NavItem[] }> {
   const sw = await getSwitchStates(["module.ops", "module.crm", "module.tender", "module.finance"]);
   const main: NavItem[] = [];
@@ -62,7 +82,7 @@ export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: 
   }
   if (isCeo(actor) || can(actor, "platform.jobs.manage")) admin.push({ href: "/admin/jobs", label: "Integration jobs", icon: "activity", tone: "platform" });
   if (isCeo(actor) || can(actor, "platform.audit.read")) admin.push({ href: "/admin/audit", label: "Audit log", icon: "scroll", tone: "platform" });
-  return { main, admin };
+  return { main: onlyImplemented(main), admin: onlyImplemented(admin) };
 }
 
 export function homePathFor(actor: Actor, nav: { main: NavItem[]; admin: NavItem[] }): string {

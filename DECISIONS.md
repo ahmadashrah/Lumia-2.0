@@ -14,6 +14,9 @@ Format: **D-nn** decision — rationale — status. "CEO" = requires CEO approva
 - **D-09** Integration interfaces (read-only lookups, award handover interface) default ON because they are explicitly authorized by the specification; every automation and AI switch defaults OFF. — Done.
 - **D-10** Handover steps can be executed manually by an authorized user when the corresponding automation is OFF (the integration interface must still be ON). Automations only change *who triggers* the step, never what data is transferred.
 - **D-11** Prisma CLI (dev tooling only) carries an upstream advisory in a transitive dependency (`effect` ReDoS in config parsing). Not part of the runtime. Re-evaluate when Prisma 7 migration is scheduled.
+- **D-12** Field offline work: drafts are autosaved on the device and are never sent automatically. A report leaves the phone only when the employee presses Send (or "Try again" / "Send now"); background auto-sync would be an unapproved automation. Every queued submission carries a device-generated idempotency key, so retries after a lost response never duplicate. The UI distinguishes "Saved on this phone — NOT sent yet" from "Report received by the office" (shown only after the server confirms, with the server time). — Done.
+- **D-13** Navigation shows only routes that exist in the current build (`IMPLEMENTED_ROUTES` in `src/lib/server/nav.ts`); each phase adds its routes. The header search box is hidden until the search page exists. — Done.
+- **D-14** Field interface translations are manually maintained dictionaries (`src/i18n/field.ts`: English, Arabic RTL). No machine translation is used for UI text. Employee report text is stored verbatim in the language the employee chose. — Done.
 
 ## Restrictive defaults pending CEO decision
 - **D-20** Session lifetime: privileged roles 12 h absolute / 2 h idle; others 14 days absolute / 3 days idle. Lockout: 5 failures → 15 minutes. — CEO may adjust.
@@ -21,3 +24,5 @@ Format: **D-nn** decision — rationale — status. "CEO" = requires CEO approva
 - **D-22** Retention policies: not configured (no records are ever auto-deleted). The CEO must define retention periods; LUMIA does not invent legal requirements. — CEO.
 - **D-23** Internal PO approval: CEO-only until the CEO configures delegated approval limits. — CEO.
 - **D-24** Currency conversion: none. Amounts in different currencies are never combined; reports group by currency. — CEO to approve a conversion policy if ever needed.
+- **D-25** Company timezone: `COMPANY_TIMEZONE` (IANA name) decides what "today" means for plans, reports and schedules; if unset, the server timezone is used. The CEO should set the company's official timezone in production. — CEO.
+- **D-26** Daily plan revisions: a published plan can be edited, but employees keep seeing the last published version until a revision is published with a mandatory change note; every revision requires a fresh acknowledgement of that exact version. — Done (CEO may relax the mandatory change note).
