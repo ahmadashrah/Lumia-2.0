@@ -39,3 +39,12 @@ export async function canAccessTenderFile(actor: Actor, fileId: string): Promise
 /** Award handover: integration-layer and receiving-department entry points. */
 export { recordHandoverOutcome, acknowledgeReceipt, handoverReceipts, handoverSummary, HANDOVER_META } from "./awards";
 export { dispatchDueReminders, recordReminderDelivery } from "./reminders";
+
+// ── Command Centre (read-only; caller authorizes the CEO / platform.dashboard.read) ─────────────────
+import { tenderDashboardSummary } from "./dashboard";
+import { isModuleEnabled as _dashModuleOn, isSwitchOn as _dashSwitchOn } from "@/modules/platform/switches/service";
+export async function getDashboardSummary(now: Date) {
+  if (!(await _dashModuleOn("tender"))) return { available: false as const, reason: "Module switched off by the CEO." };
+  if (!(await _dashSwitchOn("integration.dashboard.summaries"))) return { available: false as const, reason: "Command Centre summaries are switched off." };
+  return { available: true as const, data: await tenderDashboardSummary(now) };
+}

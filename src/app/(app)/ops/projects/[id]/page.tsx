@@ -3,7 +3,7 @@ import { pageData } from "@/lib/server/page";
 import { getProject, projectProgress, incompletePhases } from "@/modules/ops/projects";
 import { MANAGEMENT_PERMS } from "@/modules/ops/access";
 import { can } from "@/modules/platform/permissions/check";
-import { PageHeader, StatusBadge, Tabs, Badge } from "@/components/ui";
+import { PageHeader, StatusBadge, Tabs, Badge, LinkButton } from "@/components/ui";
 import { ProgressBar } from "@/components/progress";
 import { OverviewTab } from "./overview-tab";
 import { PhasesTab } from "./phases-tab";
@@ -32,6 +32,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <StatusBadge status={project.status} />
             {inc > 0 && <Badge tone="amber">{inc} overdue phase{inc > 1 ? "s" : ""}</Badge>}
             <div className="w-40"><ProgressBar value={projectProgress(project.phases)} /></div>
+            {can(actor, "ops.client_reports.prepare") && <LinkButton href={`/ops/client-reports/new?projectId=${project.id}`} variant="secondary" size="sm">Client report</LinkButton>}
           </>
         }
       />

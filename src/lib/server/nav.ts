@@ -23,6 +23,7 @@ export const IMPLEMENTED_ROUTES = new Set<string>([
   "/crm", "/crm/companies", "/crm/contacts", "/crm/duplicates", "/search",
   "/tender", "/tender/list", "/tender/calendar", "/tender/reminders", "/tender/awards",
   "/finance", "/finance/projects", "/finance/purchase-orders", "/finance/expenses", "/finance/invoices", "/finance/periods", "/finance/settings",
+  "/dashboard", "/ops/client-reports",
   "/admin/users", "/admin/switches", "/admin/automations", "/admin/providers", "/admin/jobs", "/admin/audit", "/account",
 ]);
 

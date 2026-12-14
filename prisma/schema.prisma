@@ -319,6 +319,8 @@ model OutboundMessage {
   toAddress         String
   subject           String?
   body              String
+  /// Stored-file attachments [{ fileId, filename, mimeType }] (email only).
+  attachments       Json?
   status            PlatMessageStatus @default(QUEUED)
   attempts          Int               @default(0)
   maxAttempts       Int               @default(3)
@@ -421,6 +423,7 @@ model OpsProject {
   plans        OpsDailyPlan[]
   reports      OpsReport[]
   scopeChanges OpsScopeChange[]
+  clientReports OpsClientReport[]
 
   @@index([status])
   @@map("ops_project")
@@ -1874,3 +1877,76 @@ model FinDocument {
 
   @@map("fin_document")
 }
+
+// ───────────────────────── System A — client daily reports (the only AI-assisted function) ─────────────────────────
+
+enum OpsClientReportStatus {
+  DRAFT
+  APPROVED
+  SENT
+  FAILED
+  UNCERTAIN
+  CANCELLED
+}
+
+/// A client daily report email prepared from selected employee report text and client-approved photos.
+/// Prepared manually or with the restricted AI writer; sent only after a person approves the exact email.
+model OpsClientReport {
+  id                String                @id @default(cuid())
+  projectId         String
+  project           OpsProject            @relation(fields: [projectId], references: [id])
+  reportDate        DateTime              @db.Date
+  status            OpsClientReportStatus @default(DRAFT)
+  preparation       String                // MANUAL | AI
+  /// Snapshot of the selected original text: [{ reportId, revision, authorName, language, section, text }]
+  sourceSnapshot    Json
+  subject           String
+  body              String
+  /// Points the writer (or the fact check) wants a person to review: [{ source: "AI" | "CHECK", text }]
+  clarifications    Json                  @default("[]")
+  /// [{ contactId, name, email }] — client PMs / superintendents linked to the project
+  recipients        Json                  @default("[]")
+  /// Client-approved project photos attached to the email
+  photoIds          String[]
+  aiRuns            OpsClientReportAiRun[]
+  approvedAt        DateTime?
+  approvedById      String?
+  /// sha256 of subject, body, recipients and attachments at approval; any change clears the approval
+  approvalHash      String?
+  messageId         String?
+  sentAt            DateTime?
+  sendError         String?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  createdById       String
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  version           Int                   @default(1)
+
+  @@index([projectId, reportDate])
+  @@map("ops_client_report")
+}
+
+/// Every AI request and response is preserved with its prompt version (spec §12).
+model OpsClientReportAiRun {
+  id             String          @id @default(cuid())
+  clientReportId String
+  clientReport   OpsClientReport @relation(fields: [clientReportId], references: [id])
+  promptVersion  String
+  providerKind   String
+  model          String?
+  /// Exact system prompt and user content sent
+  input          Json
+  /// Raw structured output received (before the fact check)
+  output         Json?
+  /// SUCCEEDED | REFUSED | INVALID | FAILED
+  status         String
+  error          String?
+  usage          Json?
+  requestedById  String
+  createdAt      DateTime        @default(now())
+
+  @@index([clientReportId])
+  @@map("ops_client_report_ai_run")
+}
+

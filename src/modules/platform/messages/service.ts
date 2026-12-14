@@ -5,7 +5,8 @@ import type { Actor } from "../context";
 import { recordAudit } from "../audit/service";
 import { checkAutomationGate } from "../switches/service";
 import { requirePermission } from "../permissions/check";
-import { sendVia } from "../providers/adapters";
+import { sendVia, type OutAttachment } from "../providers/adapters";
+import { readFileBytes } from "../files/service";
 import { activeProvider, toConfig } from "../providers/service";
 
 /**
@@ -25,6 +26,7 @@ export interface QueueInput {
   toAddress: string;
   subject?: string | null;
   body: string;
+  attachments?: Array<{ fileId: string; filename: string; mimeType: string }>;
   source: { module: string; type: string; id: string };
 }
 
@@ -34,7 +36,7 @@ export async function queueMessage(tx: Tx, m: QueueInput): Promise<{ message: Ou
   const message = await tx.outboundMessage.create({
     data: {
       idempotencyKey: m.idempotencyKey, correlationId: m.correlationId, channel: m.channel, automationKey: m.automationKey, toUserId: m.toUserId ?? null,
-      toAddress: m.toAddress, subject: m.subject ?? null, body: m.body.slice(0, 4000), sourceModule: m.source.module, sourceType: m.source.type, sourceId: m.source.id,
+      toAddress: m.toAddress, subject: m.subject ?? null, body: m.body.slice(0, 20000), attachments: m.attachments?.length ? m.attachments : undefined, sourceModule: m.source.module, sourceType: m.source.type, sourceId: m.source.id,
     },
   });
   return { message, created: true };
@@ -59,7 +61,14 @@ export async function sendMessage(id: string, now = new Date()): Promise<Message
   const provider = await activeProvider(m.channel as "EMAIL" | "SMS");
   if (!provider) return upd({ status: "FAILED", lastError: `No active ${m.channel.toLowerCase()} provider is configured.` });
 
-  const r = await sendVia(toConfig(provider), { channel: m.channel as "EMAIL" | "SMS", to: m.toAddress, subject: m.subject, body: m.body, idempotencyKey: m.idempotencyKey });
+  let attachments: OutAttachment[] | undefined;
+  try {
+    const list = (m.attachments ?? []) as Array<{ fileId: string; filename: string; mimeType: string }>;
+    attachments = await Promise.all(list.map(async (a) => ({ filename: a.filename, contentType: a.mimeType, content: (await readFileBytes(a.fileId)).bytes })));
+  } catch (e) {
+    return upd({ status: "FAILED", lastError: `An attachment could not be read: ${(e as Error).message}`.slice(0, 300) });
+  }
+  const r = await sendVia(toConfig(provider), { channel: m.channel as "EMAIL" | "SMS", to: m.toAddress, subject: m.subject, body: m.body, idempotencyKey: m.idempotencyKey, attachments });
   const base = { providerId: provider.id, providerKind: r.effectiveKind };
   if (r.outcome === "SENT") return upd({ ...base, status: "SENT", sentAt: new Date(), providerMessageId: r.providerMessageId, lastError: null });
   if (r.outcome === "UNCERTAIN") return upd({ ...base, status: "UNCERTAIN", lastError: r.error });

@@ -127,3 +127,57 @@ Mandatory scenarios covered by tests/handover.test.ts: missing award documents �
 1. A reminder queued as a message in one worker cycle was not sent in the same cycle because every step shared one timestamp — each step now reads the clock itself.
 2. Award documents showed only Preview/Download buttons without their name — the title is now shown (found by E2E).
 3. The award page looked up a cancelled award by listing all awards — replaced by a direct "latest award for this tender" query.
+
+## Phase 7 — 2026-12-14
+Commands run: `npx vitest run`, `npx tsc --noEmit`, `npx eslint .`, `npx next build`, `npm run worker -- --once`, `npx tsx --env-file=.env e2e/fixture-phase7.ts`, then `node e2e/smoke-phase7.mjs` (desktop + mobile, CEO).
+
+| Suite | Result |
+|---|---|
+| tests/client-reports.test.ts (8) | ✅ pass |
+| tests/command-centre.test.ts (6) | ✅ pass |
+| Earlier suites (102) | ✅ pass |
+| **Total** | **116 / 116 passed** |
+| Typecheck / Lint / Build | ✅ clean |
+| Worker single cycle (`--once`) | ✅ runs |
+| E2E Phase 7 smoke | ✅ 39/39, 0 console errors |
+
+The E2E smoke covered:
+- Sandbox AI provider created and activated; the Anthropic form asks for a model.
+- With the AI switch OFF, Draft with AI is disabled and the reason is shown; the client contact is proposed as recipient.
+- Manual draft created, with the original Arabic and English text shown beside it and no AI run recorded.
+- The CEO switches the AI ON; Rewrite with AI applies a draft that stays a draft, with the prompt version and outcome recorded.
+- Approve; an edit after approval returns the report to draft; approve again and send through the sandbox; the report is listed as sent.
+- Command Centre shows all 8 sections, AI provider health, the emergency stop control and the per-currency label. With CRM switched OFF its section shows "Unavailable — Module switched off by the CEO" and the other sections are unaffected. CRM was switched back ON and the AI back OFF.
+- The report renders on a 390 px mobile view.
+
+Mandatory scenarios covered:
+- **AI and approval**
+  - Unauthorized AI requests: no permission, a project outside the user's scope, the switch OFF, emergency shutdown ✅
+  - Prompt injection: the injected text stays inside the data block, which cannot be closed early, and the AI never sets recipients or attachments ✅
+  - Dropped facts, invalid output and refusals are rejected or flagged ✅
+  - Approval is invalidated by a change to the body or the attachments ✅
+  - A preparer without send permission cannot approve or send ✅
+  - A wrong approval fingerprint is rejected ✅
+- **Delivery**
+  - The exact approved text is sent ✅
+  - An uncertain delivery is reconciled and not resent ✅
+  - Cancelling requires a reason ✅
+- **Command Centre**
+  - Permissions per section; a non-viewer gets an audited denial ✅
+  - A module that is OFF shows as unavailable while the other sections are unaffected ✅
+  - The summaries switch OFF ✅
+  - Totals per currency (CAD and USD deltas checked exactly) ✅
+  - Reading the dashboard stores nothing ✅
+- **Emergency shutdown during execution**
+  - Turned on while the first job of a batch runs: the remaining jobs are suspended and not replayed when the shutdown is lifted ✅
+  - Automated messages queued after the shutdown are held, and the already-sent one stays sent ✅
+
+Not tested:
+- Real-model behaviour (actual translation quality, and prompt-injection resistance of the live model). This needs an Anthropic API key, which is not available in this environment (D-55).
+- The Anthropic request path compiles and is exercised only up to the provider boundary; the Sandbox AI exercises everything else.
+
+### Defects found and fixed in Phase 7
+1. Email attachments read the stored file wrapper instead of its bytes; fixed to send the file contents.
+2. The fact check stripped the dots from email addresses and links when comparing them, so `attacker@evil.example` became `attacker@evilexample`; only phone numbers are now reduced to digits.
+3. Asking for an AI draft while the AI was unavailable created the manual draft and then threw, which left an orphan draft. The gate is now checked before anything is stored, and an AI failure after creation is reported on the draft page instead of thrown.
+4. The Command Centre subtitle showed a double period after the time ("p.m.."), found in the E2E screenshot.

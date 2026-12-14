@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: **Phase 7 — AI report writer & CEO Command Centre** (next)
+Current phase: **Phase 8 — Testing, mobile, hardening, backup restore, deployment docs** (next)
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -10,8 +10,8 @@ Current phase: **Phase 7 — AI report writer & CEO Command Centre** (next)
 | 4 | Tender & Estimating | ✅ Complete |
 | 5 | Finance | ✅ Complete |
 | 6 | Handovers, integrations, providers, reminders, recovery | ✅ Complete |
-| 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | ⏳ Next |
-| 8 | Testing, mobile, hardening, backup restore, deployment docs | Pending |
+| 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | ✅ Complete |
+| 8 | Testing, mobile, hardening, backup restore, deployment docs | ⏳ Next |
 
 ## Phase 1 — completed
 - Repository audit: repository was empty (no commits, no files). Greenfield TypeScript stack chosen (DECISIONS D-01).
@@ -71,7 +71,25 @@ Current phase: **Phase 7 — AI report writer & CEO Command Centre** (next)
 - Reminder sending: due reminders become outbound messages (gate, stale > 6 h skipped, inactive recipients failed); delivery status mirrored on the reminder.
 - Admin: Integration jobs (+ detail, resume/retry/cancel, process queue now), Outbound messages (reconcile/retry/resume/cancel), Providers, Automation register (switch state, version, history, recipients).
 
+## Phase 7 — completed
+- Schema + migration `phase7_client_reports`: client reports (`ops_client_report`) with a source snapshot, draft, clarifications, recipients, photos, approval fingerprint and delivery state; AI run records (`ops_client_report_ai_run`); attachments on outbound messages.
+- OPS client reports (Operations → Client reports, also from a project's header). The preparer picks employee-report sections and client-approved photos for a date, then chooses one of two actions:
+  - Prepare manually.
+  - Draft with AI. This is disabled, with the reason shown, unless the AI switch is ON, there is no emergency shutdown and an AI provider is active.
+- The report page shows the original text beside the editable draft, plus the clarifications, the fact check and the AI run history. Rewrite with AI is available on drafts.
+- Approve: the exact email with recipients and attachments. Any edit clears the approval. Send checks the fingerprint, then the outcome is mirrored: sent, not delivered, or uncertain. Uncertain deliveries are reconciled by the CEO and never resent blindly. Cancel requires a reason.
+- The restricted AI writer (`src/modules/platform/providers/ai.ts`) is the only AI in LUMIA. It sits behind `ai.ops.report_writer` (default OFF) and the module and shutdown gates, uses a versioned prompt with injection-resistant data delimiting and schema-validated output, and handles refusals and invalid output. It has no access to recipients, attachments or sending.
+- AI providers (CEO): Sandbox AI (simulation modes) and Anthropic (model + encrypted API key, connection test).
+- CEO Command Centre (`/dashboard`), with each module's summary read through its interface (`getDashboardSummary`). It covers:
+  - Operations: active projects and progress, staffing conflicts and missing reports today, client-report counts.
+  - CRM: client and contact summaries.
+  - Tenders: deadlines, pending awards and handovers.
+  - Finance: booked sales, invoiced, payments and outstanding per currency, pending approvals, overruns and profitability.
+  - Administration: provider health, jobs, messages and recent automated runs, switch states, users, and links to users/permissions and the audit search/export.
+  - An emergency stop / lift control.
+- A module, or the summaries switch, that is OFF shows as "Unavailable" and the other sections are unaffected.
+
 ## Outstanding / carried forward
 - Creating a CRM contact from the tender screen (interface exists; UI not yet built).
 - Real email/SMS credentials (DECISIONS D-49).
-- Client reports (AI writer) — Phase 7.
+- A real Anthropic API key for the AI writer (DECISIONS D-55); until then only the Sandbox AI is usable.

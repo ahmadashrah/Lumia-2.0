@@ -58,6 +58,12 @@ Providers (`plat_provider`): Sandbox email/SMS, SMTP, Zoho Mail, Twilio; one act
 ## Worker
 `scripts/worker.ts` (`npm run worker`, `--once` for a single cycle; interval `LUMIA_WORKER_INTERVAL_SECONDS`, default 30). Each step reads the clock itself. Every automated item passes `checkAutomationGate` (emergency shutdown → automation switch → required modules) immediately before it runs.
 
+## AI confinement (Phase 7)
+The only AI capability is `src/modules/platform/providers/ai.ts` (the only importer of `@anthropic-ai/sdk`), called only by `src/modules/ops/client-reports.ts`; both rules are enforced by tests. Gates: emergency shutdown → `module.ops` → `ai.ops.report_writer` → active AI provider. Input is the stored source snapshot; output is schema-validated, fact-checked conventionally and stored as a DRAFT with an AI run record. Approval and sending are conventional code paths that need `ops.client_reports.send`.
+
+## CEO Command Centre (Phase 7)
+`/dashboard` → `modules/dashboard/service.ts` → each module's `getDashboardSummary()` + platform read helpers. Sections load independently; failures and switched-off modules render `<Unavailable/>`, never zeros. Nothing is stored.
+
 ## Security
 - Server-side authorization on every action and page; 404 for unauthorized pages; DENIED audit rows.
 - Passwords: Argon2id. Session tokens: 256-bit random, stored as HMAC-SHA256.

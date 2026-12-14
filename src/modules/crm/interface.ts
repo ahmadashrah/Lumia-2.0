@@ -178,3 +178,12 @@ export async function canAccessCrmFile(actor: Actor, fileId: string): Promise<bo
 
 /** C → B award registration receiver (integration layer only). */
 export { registerAward } from "./awards";
+
+// ── Command Centre (read-only; caller authorizes the CEO / platform.dashboard.read) ─────────────────
+import { crmDashboardSummary } from "./dashboard";
+import { isModuleEnabled as _dashModuleOn, isSwitchOn as _dashSwitchOn } from "@/modules/platform/switches/service";
+export async function getDashboardSummary(now: Date) {
+  if (!(await _dashModuleOn("crm"))) return { available: false as const, reason: "Module switched off by the CEO." };
+  if (!(await _dashSwitchOn("integration.dashboard.summaries"))) return { available: false as const, reason: "Command Centre summaries are switched off." };
+  return { available: true as const, data: await crmDashboardSummary(now) };
+}

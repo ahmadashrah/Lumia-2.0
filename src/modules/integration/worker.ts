@@ -1,3 +1,4 @@
+import { recordClientReportDelivery } from "@/modules/ops/interface";
 import { db } from "@/lib/db";
 import { automationActor, type Actor } from "@/modules/platform/context";
 import { recordAudit } from "@/modules/platform/audit/service";
@@ -16,6 +17,10 @@ registerIntegrationHandlers();
 /** Keep the owning module's record in step with message outcomes. */
 async function syncMessageSources(changes: MessageChange[]) {
   for (const c of changes) {
+    if (c.sourceType === "OpsClientReport") {
+      await recordClientReportDelivery(c);
+      continue;
+    }
     if (c.sourceType !== "TdrReminder") continue;
     const s = c.status === "SENT" ? "SENT" : c.status === "UNCERTAIN" ? "UNCERTAIN" : c.status === "FAILED" ? "FAILED" : c.status === "QUEUED" ? "QUEUED" : c.status === "CANCELLED" || c.status === "SUSPENDED" ? "SKIPPED" : null;
     if (s) await recordReminderDelivery(c.sourceId, s, c.status === "SUSPENDED" ? `Suspended: ${c.lastError ?? ""}` : c.lastError);

@@ -43,3 +43,12 @@ export async function canAccessFinanceFile(actor: Actor, fileId: string): Promis
 
 /** C → D / D → A (integration layer only). */
 export { receiveAward, recordChangeOrderTransfer, CO_TRANSFER_KIND } from "./handover";
+
+// ── Command Centre (read-only; caller authorizes the CEO / platform.dashboard.read) ─────────────────
+import { financeDashboardSummary } from "./dashboard";
+import { isModuleEnabled as _dashModuleOn, isSwitchOn as _dashSwitchOn } from "@/modules/platform/switches/service";
+export async function getDashboardSummary() {
+  if (!(await _dashModuleOn("finance"))) return { available: false as const, reason: "Module switched off by the CEO." };
+  if (!(await _dashSwitchOn("integration.dashboard.summaries"))) return { available: false as const, reason: "Command Centre summaries are switched off." };
+  return { available: true as const, data: await financeDashboardSummary() };
+}

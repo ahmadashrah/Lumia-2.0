@@ -2,13 +2,15 @@ import { requireCeoPage } from "@/lib/server/guards";
 import { pageData } from "@/lib/server/page";
 import { listProviders } from "@/modules/platform/providers/service";
 import { PROVIDER_KINDS, forcedSandbox, type ProviderKind } from "@/modules/platform/providers/adapters";
+import { DEFAULT_AI_MODEL } from "@/modules/platform/providers/ai";
 import { Badge, Card, EmptyState, Notice, PageHeader, fmtDateTime } from "@/components/ui";
 import { ActionForm, ConfirmAction, SubmitButton } from "@/components/client/action-form";
 import { providerActiveAction, saveProviderAction, testProviderAction } from "../integration-actions";
 
 export const metadata = { title: "Providers" };
 
-const FIELD_LABEL: Record<string, string> = { host: "SMTP host", port: "Port", secure: "TLS on connect", username: "Username", fromAddress: "Sender address", accountSid: "Account SID", fromNumber: "Sender number", simulate: "Simulated outcome" };
+const FIELD_LABEL: Record<string, string> = { host: "SMTP host", port: "Port", secure: "TLS on connect", username: "Username", fromAddress: "Sender address", accountSid: "Account SID", fromNumber: "Sender number", simulate: "Simulated outcome", model: "Model" };
+const AI_SIM_LABEL: Record<string, string> = { ECHO: "Copy the original text (normal)", OMIT_FACTS: "Test: drop facts (fact check must flag)", INVALID: "Test: invalid output (must be rejected)", REFUSE: "Test: refusal" };
 
 function ConfigFields({ kind, config }: { kind: ProviderKind; config?: Record<string, string | number | boolean> }) {
   const meta = PROVIDER_KINDS[kind];
@@ -17,6 +19,8 @@ function ConfigFields({ kind, config }: { kind: ProviderKind; config?: Record<st
       {meta.fields.map((f) => {
         const v = config?.[f];
         if (f === "secure") return <label key={f} className="block"><span className="label">{FIELD_LABEL[f]}</span><select name={`config.${f}`} defaultValue={v === true ? "true" : "false"} className="input"><option value="false">No (STARTTLS)</option><option value="true">Yes</option></select></label>;
+        if (f === "simulate" && kind === "SANDBOX_AI") return <label key={f} className="block"><span className="label">{FIELD_LABEL[f]}</span><select name={`config.${f}`} defaultValue={String(v ?? "ECHO")} className="input">{Object.entries(AI_SIM_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>;
+        if (f === "model") return <label key={f} className="block"><span className="label">{FIELD_LABEL[f]}</span><input name={`config.${f}`} defaultValue={v === undefined ? "" : String(v)} className="input" placeholder={DEFAULT_AI_MODEL} /><span className="mt-1 block text-xs text-slate-500">Leave empty for {DEFAULT_AI_MODEL}.</span></label>;
         if (f === "simulate") return <label key={f} className="block"><span className="label">{FIELD_LABEL[f]}</span><select name={`config.${f}`} defaultValue={String(v ?? "SENT")} className="input"><option value="SENT">Accepted</option><option value="REJECTED">Rejected</option><option value="UNCERTAIN">Uncertain (timeout)</option></select></label>;
         return <label key={f} className="block"><span className="label">{FIELD_LABEL[f]}</span><input name={`config.${f}`} defaultValue={v === undefined ? "" : String(v)} className="input" placeholder={kind === "ZOHO_MAIL" && f === "host" ? "smtp.zoho.com" : kind === "ZOHO_MAIL" && f === "port" ? "465" : undefined} /></label>;
       })}
@@ -36,8 +40,8 @@ export default async function ProvidersPage() {
   const sandbox = forcedSandbox();
   return (
     <>
-      <PageHeader eyebrow="CEO Administration" title="Message providers" subtitle="Email and SMS providers used by authorized automations. One active provider per channel. Nothing is configured by default." />
-      {sandbox && <div className="mb-4"><Notice tone="info" title="Sandbox mode is forced">This environment records messages without sending them, whatever provider is active (LUMIA_FORCE_SANDBOX_PROVIDERS). Real credentials can be stored but no real email or SMS leaves the system.</Notice></div>}
+      <PageHeader eyebrow="CEO Administration" title="Providers" subtitle="Email and SMS providers for authorized automations, and the AI provider used only by the OPS client-report writer. One active provider per channel. Nothing is configured by default." />
+      {sandbox && <div className="mb-4"><Notice tone="info" title="Sandbox mode is forced">This environment records messages without sending them, whatever provider is active (LUMIA_FORCE_SANDBOX_PROVIDERS). Real credentials can be stored but no real email, SMS or AI request leaves the system.</Notice></div>}
       <div className="space-y-4">
         {providers.length === 0 && <EmptyState title="No providers" />}
         {providers.map((p) => (

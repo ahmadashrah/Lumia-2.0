@@ -7,7 +7,8 @@ import nodemailer from "nodemailer";
  *  UNCERTAIN  — the request may have reached the provider (timeout / dropped connection after sending). Never retried automatically.
  */
 export type SendOutcome = { outcome: "SENT"; providerMessageId: string } | { outcome: "REJECTED"; error: string; retryable: boolean } | { outcome: "UNCERTAIN"; error: string };
-export interface OutMessage { channel: "EMAIL" | "SMS"; to: string; subject?: string | null; body: string; idempotencyKey: string }
+export interface OutAttachment { filename: string; content: Buffer; contentType: string }
+export interface OutMessage { channel: "EMAIL" | "SMS"; to: string; subject?: string | null; body: string; idempotencyKey: string; attachments?: OutAttachment[] }
 export interface ProviderConfig { kind: string; config: Record<string, unknown>; secret: string | null }
 
 export const PROVIDER_KINDS = {
@@ -16,7 +17,11 @@ export const PROVIDER_KINDS = {
   SMTP: { channel: "EMAIL", label: "SMTP server", fields: ["host", "port", "secure", "username", "fromAddress"], secret: "Password" },
   ZOHO_MAIL: { channel: "EMAIL", label: "Zoho Mail (SMTP)", fields: ["host", "port", "username", "fromAddress"], secret: "App password" },
   TWILIO: { channel: "SMS", label: "Twilio SMS", fields: ["accountSid", "fromNumber"], secret: "Auth token" },
+  /** AI providers are usable ONLY by the OPS client-report writer (see ./ai.ts) and only while its switch is ON. */
+  SANDBOX_AI: { channel: "AI", label: "Sandbox AI (no AI; copies the text for review)", fields: ["simulate"], secret: null },
+  ANTHROPIC: { channel: "AI", label: "Anthropic Claude (client report writer only)", fields: ["model"], secret: "API key" },
 } as const;
+export type ProviderChannel = "EMAIL" | "SMS" | "AI";
 export type ProviderKind = keyof typeof PROVIDER_KINDS;
 
 export const forcedSandbox = () => process.env.LUMIA_FORCE_SANDBOX_PROVIDERS === "true" || process.env.NODE_ENV === "test";
@@ -40,7 +45,7 @@ async function smtp(cfg: ProviderConfig, m: OutMessage): Promise<SendOutcome> {
     connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
   });
   try {
-    const info = await transporter.sendMail({ from: String(c.fromAddress), to: m.to, subject: m.subject ?? "", text: m.body, messageId: `<${m.idempotencyKey.replace(/[^a-zA-Z0-9.-]/g, "-")}@lumia>` });
+    const info = await transporter.sendMail({ from: String(c.fromAddress), to: m.to, subject: m.subject ?? "", text: m.body, attachments: m.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })), messageId: `<${m.idempotencyKey.replace(/[^a-zA-Z0-9.-]/g, "-")}@lumia>` });
     return { outcome: "SENT", providerMessageId: info.messageId };
   } catch (e) {
     const err = e as { code?: string; responseCode?: number; command?: string; message?: string };
@@ -89,6 +94,11 @@ export async function sendVia(cfg: ProviderConfig, m: OutMessage): Promise<SendO
 /** Connectivity check without sending anything. */
 export async function checkProvider(cfg: ProviderConfig): Promise<{ ok: boolean; message: string }> {
   if (cfg.kind.startsWith("SANDBOX_")) return { ok: true, message: "Sandbox provider: nothing is sent." };
+  if (cfg.kind === "ANTHROPIC") {
+    if (forcedSandbox()) return { ok: true, message: "Sandbox is forced in this environment; Anthropic was not contacted." };
+    const { checkAnthropic } = await import("./ai");
+    return checkAnthropic(cfg);
+  }
   if (forcedSandbox()) return { ok: true, message: "Sandbox is forced in this environment (LUMIA_FORCE_SANDBOX_PROVIDERS); the provider was not contacted." };
   if (cfg.kind === "SMTP" || cfg.kind === "ZOHO_MAIL") {
     const c = cfg.config;

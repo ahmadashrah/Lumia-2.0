@@ -5,7 +5,9 @@ import { conflict, notFound, validation } from "@/lib/errors";
 import type { Actor } from "../context";
 import { recordAudit } from "../audit/service";
 import { requireCeo, requirePermission } from "../permissions/check";
-import { PROVIDER_KINDS, checkProvider, type ProviderConfig, type ProviderKind } from "./adapters";
+import { PROVIDER_KINDS, checkProvider, type ProviderChannel, type ProviderConfig, type ProviderKind } from "./adapters";
+
+export const SANDBOX_AI_MODES = ["ECHO", "OMIT_FACTS", "INVALID", "REFUSE"];
 
 /** Public view: never includes the secret, only whether one is stored. */
 function view(p: { id: string; name: string; kind: string; channel: string; config: unknown; secretEnc: string | null; active: boolean; lastCheckAt: Date | null; lastCheckOk: boolean | null; lastCheckMessage: string | null; updatedAt: Date; version: number }) {
@@ -41,7 +43,9 @@ function cleanConfig(kind: ProviderKind, raw: Record<string, string>) {
   if (kind === "TWILIO" && !/^AC[a-zA-Z0-9]{32}$/.test(String(out.accountSid ?? ""))) errs["config.accountSid"] = "Account SID looks like AC followed by 32 characters";
   if (kind === "TWILIO" && !/^\+[1-9]\d{6,14}$/.test(String(out.fromNumber ?? ""))) errs["config.fromNumber"] = "Sender number in international format, e.g. +16045550100";
   if (out.port !== undefined && !(Number.isInteger(out.port) && Number(out.port) > 0 && Number(out.port) < 65536)) errs["config.port"] = "Invalid port";
-  if (kind.startsWith("SANDBOX_") && out.simulate && !["SENT", "REJECTED", "UNCERTAIN"].includes(String(out.simulate))) errs["config.simulate"] = "SENT, REJECTED or UNCERTAIN";
+  if ((kind === "SANDBOX_EMAIL" || kind === "SANDBOX_SMS") && out.simulate && !["SENT", "REJECTED", "UNCERTAIN"].includes(String(out.simulate))) errs["config.simulate"] = "SENT, REJECTED or UNCERTAIN";
+  if (kind === "SANDBOX_AI" && out.simulate && !SANDBOX_AI_MODES.includes(String(out.simulate))) errs["config.simulate"] = SANDBOX_AI_MODES.join(", ");
+  if (kind === "ANTHROPIC" && out.model && !/^[a-z0-9][a-z0-9.-]{2,60}$/.test(String(out.model))) errs["config.model"] = "Model id, e.g. claude-opus-5-5";
   if (Object.keys(errs).length) throw validation("Check the provider settings.", errs);
   return out;
 }
@@ -93,14 +97,14 @@ export function toConfig(p: { kind: string; config: unknown; secretEnc: string |
   return { kind: p.kind, config: (p.config ?? {}) as Record<string, unknown>, secret: p.secretEnc ? decryptSecret(p.secretEnc) : null };
 }
 
-export async function activeProvider(channel: "EMAIL" | "SMS") {
+export async function activeProvider(channel: ProviderChannel) {
   return db.provider.findFirst({ where: { channel, active: true } });
 }
 
 /** Provider health for the Command Centre: configured / active / last check. */
 export async function providerHealth() {
   const rows = await db.provider.findMany({ where: { active: true } });
-  return (["EMAIL", "SMS"] as const).map((ch) => {
+  return (["EMAIL", "SMS", "AI"] as const).map((ch) => {
     const p = rows.find((r) => r.channel === ch);
     return { channel: ch, provider: p ? { name: p.name, kind: p.kind, lastCheckAt: p.lastCheckAt, lastCheckOk: p.lastCheckOk, lastCheckMessage: p.lastCheckMessage } : null };
   });

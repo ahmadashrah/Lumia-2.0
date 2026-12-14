@@ -75,3 +75,13 @@ export async function opsSearchBasic(q: string) {
   const rows = await db.opsProject.findMany({ where: { OR: [{ name: { contains: term, mode: "insensitive" } }, { code: { contains: term, mode: "insensitive" } }] }, select: { id: true, code: true, name: true, status: true, companyReference: true }, take: 15, orderBy: { createdAt: "desc" } });
   return rows.map((r) => ({ id: r.id, label: `${r.code} — ${r.name}${r.companyReference ? ` (${r.companyReference})` : ""}`, status: r.status, hasReference: !!r.companyReference }));
 }
+export { recordClientReportDelivery, clientReportCounts } from "./client-reports";
+
+// ── Command Centre (read-only; caller authorizes the CEO / platform.dashboard.read) ─────────────────
+import { opsDashboardSummary } from "./dashboard";
+import { isModuleEnabled as _dashModuleOn, isSwitchOn as _dashSwitchOn } from "@/modules/platform/switches/service";
+export async function getDashboardSummary(today: Date) {
+  if (!(await _dashModuleOn("ops"))) return { available: false as const, reason: "Module switched off by the CEO." };
+  if (!(await _dashSwitchOn("integration.dashboard.summaries"))) return { available: false as const, reason: "Command Centre summaries are switched off." };
+  return { available: true as const, data: await opsDashboardSummary(today) };
+}

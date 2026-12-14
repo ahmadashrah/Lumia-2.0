@@ -55,9 +55,12 @@ Configured by the CEO in Admin → Providers. Credentials encrypted (AES-256-GCM
 - Storage: local private directory or S3-compatible (env-configured).
 - Email: Zoho Mail (SMTP), generic SMTP, or Sandbox (records only).
 - SMS: Twilio (REST) or Sandbox.
-- AI: Anthropic Messages API (restricted report writer only) or Sandbox — Phase 7.
+- AI: Anthropic Messages API (restricted OPS client-report writer only; default model `claude-opus-5-5`, CEO-editable; server-side refusal fallbacks enabled) or Sandbox AI (no AI, copies text; test modes). The AI never chooses recipients, attachments or sending; its output is a draft that a person approves (DECISIONS D-50 … D-55).
 - Real Zoho/SMTP/Twilio credentials are not part of this build: the CEO enters them (encrypted, write-only) and uses “Test connection”. Until then messages go to the Sandbox provider.
 `LUMIA_FORCE_SANDBOX_PROVIDERS=true` forces sandbox providers in development and tests.
+
+## CEO Command Centre (modules → dashboard) — Phase 7
+Switch `integration.dashboard.summaries` (default ON). Each module exposes `getDashboardSummary()` in its `interface.ts`: read-only, returns `{available:false, reason}` when the module or the switch is OFF. `src/modules/dashboard/service.ts` assembles them and owns no tables; it requires the CEO or `platform.dashboard.read`, plus each module's read permission for non-CEO viewers (D-56).
 
 ## Merged CRM records
 Other modules store CRM ids. When CRM records are merged (DECISIONS D-28), the merged record is kept with `mergedIntoId`;
