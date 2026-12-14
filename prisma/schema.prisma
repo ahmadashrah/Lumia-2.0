@@ -1186,3 +1186,422 @@ model TdrReminder {
   @@index([tenderId])
   @@map("tdr_reminder")
 }
+
+// ════════════════════════════════════════════════════════════════════════════
+// System D — Finance (fin_). Internal cost control; not the statutory accounting system.
+// ════════════════════════════════════════════════════════════════════════════
+
+enum FinProjectStatus {
+  SETUP
+  ACTIVE
+  CLOSED_OUT
+}
+
+enum FinCostCategory {
+  LABOUR
+  MATERIALS
+  SUPPLIES
+  EQUIPMENT
+  SUBCONTRACTORS
+  TRANSPORT_ACCOMMODATION
+  SUPERVISION
+  OTHER_DIRECT
+  CONTINGENCY
+  OVERHEAD_ALLOCATION
+}
+
+enum FinBudgetStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+}
+
+enum FinChangeOrderStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+  VOID
+}
+
+enum FinPoStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+  CLOSED
+}
+
+enum FinExpenseDocStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
+
+enum FinExpenseDocType {
+  SUPPLIER_INVOICE
+  PAYROLL
+  RECEIPT
+  OTHER
+}
+
+enum FinClientInvoiceStatus {
+  ISSUED
+  VOID
+}
+
+model FinCounter {
+  key  String @id
+  last Int    @default(0)
+
+  @@map("fin_counter")
+}
+
+/// Financial profile of an awarded project. One per permanent company project reference.
+model FinProject {
+  id                    String           @id @default(cuid())
+  /// Permanent company project reference (platform registry). Set at handover or linked by Finance.
+  companyProjectId      String?          @unique
+  companyReference      String?          @unique
+  jobNumber             String           @unique
+  name                  String
+  /// Client/project information as delivered with the award (snapshot; CRM remains authoritative for contacts).
+  clientName            String?
+  clientCompanyId       String?
+  projectAddress        String?
+  currency              String
+  originalContractValue Decimal          @db.Decimal(18, 2)
+  status                FinProjectStatus @default(SETUP)
+  sourceTenderId        String?          @unique
+  awardSnapshot         Json?
+  notes                 String?
+  closedAt              DateTime?
+  closedById            String?
+  closeoutNotes         String?
+  createdById           String
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  version               Int              @default(0)
+
+  clientPos      FinClientPo[]
+  changeOrders   FinChangeOrder[]
+  budgets        FinBudgetRevision[]
+  internalPos    FinInternalPo[]
+  clientInvoices FinClientInvoice[]
+  documents      FinDocument[]
+
+  @@index([clientCompanyId])
+  @@map("fin_project")
+}
+
+/// Client purchase orders (issued BY the client TO Ashrah Painting). Distinct from internal POs.
+model FinClientPo {
+  id          String     @id @default(cuid())
+  projectId   String
+  project     FinProject @relation(fields: [projectId], references: [id])
+  poNumber    String
+  issuedDate  DateTime?  @db.Date
+  amount      Decimal?   @db.Decimal(18, 2)
+  currency    String
+  description String?
+  fileId      String?
+  source      String     @default("MANUAL")
+  createdById String
+  createdAt   DateTime   @default(now())
+
+  @@unique([projectId, poNumber])
+  @@map("fin_client_po")
+}
+
+model FinChangeOrder {
+  id               String               @id @default(cuid())
+  projectId        String
+  project          FinProject           @relation(fields: [projectId], references: [id])
+  number           Int
+  title            String
+  description      String?
+  /// Signed: positive = addition, negative = deduction.
+  amount           Decimal              @db.Decimal(18, 2)
+  clientReference  String?
+  status           FinChangeOrderStatus @default(DRAFT)
+  statusReason     String?
+  /// Has operational scope that Operations must receive (D → A, Phase 6).
+  operationalScope String?
+  decidedById      String?
+  decidedAt        DateTime?
+  fileId           String?
+  createdById      String
+  createdAt        DateTime             @default(now())
+  version          Int                  @default(0)
+
+  @@unique([projectId, number])
+  @@map("fin_change_order")
+}
+
+model FinBudgetRevision {
+  id           String          @id @default(cuid())
+  projectId    String
+  project      FinProject      @relation(fields: [projectId], references: [id])
+  revision     Int
+  status       FinBudgetStatus @default(DRAFT)
+  notes        String?
+  approvedById String?
+  approvedAt   DateTime?
+  createdById  String
+  createdAt    DateTime        @default(now())
+  version      Int             @default(0)
+  lines        FinBudgetLine[]
+
+  @@unique([projectId, revision])
+  @@map("fin_budget_revision")
+}
+
+model FinBudgetLine {
+  id          String            @id @default(cuid())
+  revisionId  String
+  revision    FinBudgetRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  category    FinCostCategory
+  description String?
+  amount      Decimal           @db.Decimal(18, 2)
+  sortOrder   Int               @default(0)
+
+  @@map("fin_budget_line")
+}
+
+model FinSupplier {
+  id             String   @id @default(cuid())
+  name           String
+  normalizedName String   @unique
+  notes          String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  @@map("fin_supplier")
+}
+
+model FinOverheadCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  active      Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@map("fin_overhead_category")
+}
+
+/// Per-user internal PO approval limit (per currency). Configured by the CEO only.
+model FinApprovalLimit {
+  id        String   @id @default(cuid())
+  userId    String
+  currency  String
+  maxAmount Decimal  @db.Decimal(18, 2)
+  setById   String
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, currency])
+  @@map("fin_approval_limit")
+}
+
+/// Ashrah Painting's internal purchasing PO: a commitment, not an expense.
+model FinInternalPo {
+  id                String          @id @default(cuid())
+  number            String          @unique
+  projectId         String
+  project           FinProject      @relation(fields: [projectId], references: [id])
+  supplierId        String
+  description       String
+  category          FinCostCategory
+  currency          String
+  subtotal          Decimal         @db.Decimal(18, 2)
+  tax               Decimal         @db.Decimal(18, 2)
+  total             Decimal         @db.Decimal(18, 2)
+  responsibleUserId String?
+  status            FinPoStatus     @default(DRAFT)
+  statusReason      String?
+  submittedAt       DateTime?
+  decidedById       String?
+  decidedAt         DateTime?
+  fileId            String?
+  createdById       String
+  createdAt         DateTime        @default(now())
+  version           Int             @default(0)
+
+  @@index([projectId])
+  @@index([status])
+  @@map("fin_internal_po")
+}
+
+/// An expense document (supplier invoice, payroll journal, receipt) whose allocations become ledger entries when posted.
+model FinExpenseDoc {
+  id                      String              @id @default(cuid())
+  type                    FinExpenseDocType
+  supplierId              String?
+  documentNumber          String?
+  normalizedNumber        String?
+  documentDate            DateTime            @db.Date
+  /// Accounting period (YYYY-MM) the document is posted to.
+  periodKey               String
+  currency                String
+  subtotal                Decimal             @db.Decimal(18, 2)
+  tax                     Decimal             @db.Decimal(18, 2)
+  total                   Decimal             @db.Decimal(18, 2)
+  status                  FinExpenseDocStatus @default(DRAFT)
+  description             String?
+  fileId                  String?
+  duplicateOverrideReason String?
+  postedById              String?
+  postedAt                DateTime?
+  reversedById            String?
+  reversedAt              DateTime?
+  reversalReason          String?
+  reversalPeriodKey       String?
+  /// The document this one re-enters after a reversal (correction chain).
+  correctsId              String?
+  createdById             String
+  createdAt               DateTime            @default(now())
+  version                 Int                 @default(0)
+  allocations             FinAllocation[]
+
+  @@index([supplierId, normalizedNumber])
+  @@index([supplierId, documentDate])
+  @@map("fin_expense_doc")
+}
+
+/// Draft split of an expense document across projects / cost categories / internal POs / company overhead.
+model FinAllocation {
+  id                 String           @id @default(cuid())
+  docId              String
+  doc                FinExpenseDoc    @relation(fields: [docId], references: [id], onDelete: Cascade)
+  projectId          String?
+  category           FinCostCategory?
+  internalPoId       String?
+  overheadCategoryId String?
+  amount             Decimal          @db.Decimal(18, 2)
+  tax                Decimal          @db.Decimal(18, 2)
+  memo               String?
+  sortOrder          Int              @default(0)
+
+  @@map("fin_allocation")
+}
+
+/// Immutable expense ledger. Posting writes entries; a reversal writes negating entries in an open period.
+model FinExpenseEntry {
+  id                 String           @id @default(cuid())
+  docId              String
+  allocationId       String
+  kind               String
+  projectId          String?
+  category           FinCostCategory?
+  internalPoId       String?
+  overheadCategoryId String?
+  currency           String
+  amount             Decimal          @db.Decimal(18, 2)
+  tax                Decimal          @db.Decimal(18, 2)
+  periodKey          String
+  reversalOfId       String?          @unique
+  createdById        String
+  createdAt          DateTime         @default(now())
+
+  @@index([projectId])
+  @@index([internalPoId])
+  @@index([overheadCategoryId])
+  @@index([periodKey])
+  @@map("fin_expense_entry")
+}
+
+model FinClientInvoice {
+  id                 String                 @id @default(cuid())
+  projectId          String
+  project            FinProject             @relation(fields: [projectId], references: [id])
+  invoiceNumber      String                 @unique
+  issueDate          DateTime               @db.Date
+  dueDate            DateTime?              @db.Date
+  periodKey          String
+  currency           String
+  subtotal           Decimal                @db.Decimal(18, 2)
+  tax                Decimal                @db.Decimal(18, 2)
+  total              Decimal                @db.Decimal(18, 2)
+  holdbackAmount     Decimal                @default(0) @db.Decimal(18, 2)
+  holdbackReleasedAt DateTime?
+  status             FinClientInvoiceStatus @default(ISSUED)
+  voidReason         String?
+  description        String?
+  fileId             String?
+  createdById        String
+  createdAt          DateTime               @default(now())
+  payments           FinPayment[]
+  credits            FinCreditNote[]
+
+  @@index([projectId])
+  @@map("fin_client_invoice")
+}
+
+model FinPayment {
+  id             String           @id @default(cuid())
+  invoiceId      String
+  invoice        FinClientInvoice @relation(fields: [invoiceId], references: [id])
+  receivedDate   DateTime         @db.Date
+  periodKey      String
+  amount         Decimal          @db.Decimal(18, 2)
+  method         String?
+  reference      String?
+  reversedAt     DateTime?
+  reversedById   String?
+  reversalReason String?
+  createdById    String
+  createdAt      DateTime         @default(now())
+
+  @@map("fin_payment")
+}
+
+model FinCreditNote {
+  id          String           @id @default(cuid())
+  invoiceId   String
+  invoice     FinClientInvoice @relation(fields: [invoiceId], references: [id])
+  number      String           @unique
+  issueDate   DateTime         @db.Date
+  periodKey   String
+  amount      Decimal          @db.Decimal(18, 2)
+  reason      String
+  fileId      String?
+  createdById String
+  createdAt   DateTime         @default(now())
+
+  @@map("fin_credit_note")
+}
+
+model FinPeriod {
+  key         String   @id
+  status      String   @default("OPEN")
+  changedById String
+  changedAt   DateTime @default(now())
+  reason      String?
+
+  @@map("fin_period")
+}
+
+model FinPeriodEvent {
+  id          String   @id @default(cuid())
+  periodKey   String
+  action      String
+  reason      String?
+  actorUserId String
+  at          DateTime @default(now())
+
+  @@index([periodKey])
+  @@map("fin_period_event")
+}
+
+model FinDocument {
+  id           String     @id @default(cuid())
+  projectId    String
+  project      FinProject @relation(fields: [projectId], references: [id])
+  title        String
+  category     String
+  fileId       String
+  uploadedById String
+  uploadedAt   DateTime   @default(now())
+  archived     Boolean    @default(false)
+
+  @@map("fin_document")
+}

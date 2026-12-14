@@ -35,7 +35,8 @@ describe("authentication & sessions", () => {
   });
 
   it("unknown accounts get the same generic error", async () => {
-    await expect(login("nobody@test.local", "whatever-123", meta)).rejects.toThrow(/Invalid email or password/);
+    // Unique per run: the per-email rate limit (10 / 15 min) would otherwise trip when the suite is run repeatedly.
+    await expect(login(`nobody-${Math.random().toString(36).slice(2, 10)}@test.local`, "whatever-123", meta)).rejects.toThrow(/Invalid email or password/);
   });
 
   it("forces MFA enrollment for privileged roles, then requires TOTP and rejects replay", async () => {

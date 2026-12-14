@@ -4,14 +4,14 @@ import { requirePagePermission } from "@/lib/server/guards";
 import { pageData } from "@/lib/server/page";
 import { getCompany } from "@/modules/crm/companies";
 import { mergeHistory } from "@/modules/crm/merge";
-import { projectsForCompany, tendersForCompany } from "@/modules/crm/related";
+import { invoicesForCompany, projectsForCompany, tendersForCompany } from "@/modules/crm/related";
 import { can } from "@/modules/platform/permissions/check";
 import { Badge, Card, DefinitionList, EmptyState, LinkButton, PageHeader, StatusBadge, Tabs, fmtDate, fmtDateTime } from "@/components/ui";
 import { ActionForm, ConfirmAction, SubmitButton } from "@/components/client/action-form";
 import { archiveCompanyAction, removeAddressAction, updateCompanyAction, upsertAddressAction } from "../../actions";
 import { AddressFields, CompanyFields } from "../../company-form";
 import { COMPANY_TYPE_LABEL, ROLE_LABEL } from "../../labels";
-import { DocumentsCard, HistoryCard, ProjectsCard, TendersCard } from "../../shared";
+import { DocumentsCard, HistoryCard, InvoicesCard, ProjectsCard, TendersCard } from "../../shared";
 
 const KIND_LABEL = { OFFICE: "Office", MAILING: "Mailing", BILLING: "Billing" } as const;
 
@@ -25,9 +25,10 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
   const base = `/crm/companies/${id}`;
   const current = c.employments.filter((e) => e.current && e.contact.status !== "MERGED");
   const former = c.employments.filter((e) => !e.current && e.contact.status !== "MERGED");
-  const [projects, tenders, merges] = await Promise.all([
+  const [projects, tenders, invoices, merges] = await Promise.all([
     tab === "projects" ? pageData(() => projectsForCompany(actor, id)) : Promise.resolve(null),
     tab === "tenders" ? pageData(() => tendersForCompany(actor, id)) : Promise.resolve(null),
+    tab === "invoices" ? pageData(() => invoicesForCompany(actor, id)) : Promise.resolve(null),
     pageData(() => mergeHistory(actor, id)),
   ]);
   return (
@@ -57,6 +58,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
           { key: "documents", label: "Documents", href: `${base}?tab=documents`, count: c.documents.length },
           { key: "projects", label: "Projects", href: `${base}?tab=projects` },
           { key: "tenders", label: "Tenders", href: `${base}?tab=tenders` },
+          { key: "invoices", label: "Invoices", href: `${base}?tab=invoices` },
         ]}
       />
       {tab === "overview" && (
@@ -128,6 +130,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
       {tab === "documents" && <DocumentsCard docs={c.documents} target={{ companyId: id, path: base }} edit={edit} />}
       {tab === "projects" && <ProjectsCard projects={projects} />}
       {tab === "tenders" && <TendersCard tenders={tenders} />}
+      {tab === "invoices" && <InvoicesCard invoices={invoices} linkable={can(actor, "finance.read")} />}
     </>
   );
 }

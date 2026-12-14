@@ -3,6 +3,7 @@ import { requireActor } from "@/lib/server/session";
 import { opsSearch } from "@/modules/ops/interface";
 import { crmSearch } from "@/modules/crm/interface";
 import { tenderSearch } from "@/modules/tender/interface";
+import { financeSearch } from "@/modules/finance/interface";
 import { Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 
 export const metadata = { title: "Search" };
@@ -11,8 +12,8 @@ export const metadata = { title: "Search" };
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const actor = await requireActor();
   const q = ((await searchParams).q ?? "").trim().slice(0, 100);
-  const [projects, crm, tenders] = q.length >= 2 ? await Promise.all([opsSearch(actor, q), crmSearch(actor, q), tenderSearch(actor, q)]) : [[], { companies: [], contacts: [] }, []];
-  const total = projects.length + crm.companies.length + crm.contacts.length + tenders.length;
+  const [projects, crm, tenders, fin] = q.length >= 2 ? await Promise.all([opsSearch(actor, q), crmSearch(actor, q), tenderSearch(actor, q), financeSearch(actor, q)]) : [[], { companies: [], contacts: [] }, [], []];
+  const total = projects.length + crm.companies.length + crm.contacts.length + tenders.length + fin.length;
   return (
     <>
       <PageHeader title="Search" subtitle={q ? `Results for “${q}”` : "Search projects, tenders, companies and contacts you have access to."} />
@@ -40,6 +41,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 <li key={t.id} className="flex items-center justify-between gap-2 px-5 py-3 text-sm">
                   <Link href={`/tender/${t.id}`} className="font-medium hover:underline">{t.projectName}<span className="block font-mono text-xs font-normal text-slate-500">{t.code}</span></Link>
                   <StatusBadge status={t.status} />
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        {fin.length > 0 && (
+          <Card title="Financial projects" padded={false}>
+            <ul className="divide-y divide-slate-100 dark:divide-navy-800">
+              {fin.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-2 px-5 py-3 text-sm">
+                  <Link href={`/finance/projects/${p.id}`} className="font-medium hover:underline">{p.name}<span className="block font-mono text-xs font-normal text-slate-500">{p.jobNumber}{p.companyReference ? ` · ${p.companyReference}` : ""}</span></Link>
+                  <StatusBadge status={p.status === "CLOSED_OUT" ? "CLOSED" : p.status === "SETUP" ? "PENDING_SETUP" : "ACTIVE"} />
                 </li>
               ))}
             </ul>

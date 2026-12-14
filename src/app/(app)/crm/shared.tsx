@@ -6,7 +6,7 @@ import { Picker } from "@/components/client/picker";
 import { INTERACTION_KINDS, DOC_CATEGORIES } from "@/modules/crm/records";
 import type { OpsProjectRef } from "@/modules/ops/interface";
 import type { TenderRef } from "@/modules/tender/interface";
-import { formatMoney } from "@/lib/money";
+import { dec, formatMoney } from "@/lib/money";
 import { addInteractionAction, crmDocumentLookupAction, linkDocumentAction, unlinkDocumentAction, uploadDocumentAction } from "./actions";
 import { INTERACTION_LABEL } from "./labels";
 
@@ -163,6 +163,35 @@ export function TendersCard({ tenders }: { tenders: TenderRef[] | null }) {
                 <td className="text-sm">{t.submittedPrice && t.submittedCurrency ? formatMoney(t.submittedPrice, t.submittedCurrency) : "—"}</td>
                 <td className="text-sm">{t.awardedValue && t.awardedCurrency ? formatMoney(t.awardedValue, t.awardedCurrency) : "—"}</td>
                 <td><StatusBadge status={t.status} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+type InvoiceRefRow = { id: string; invoiceNumber: string; issueDate: Date; dueDate: Date | null; currency: string; total: string; status: string; balance: string; projectId: string; projectName: string; projectReference: string | null };
+export function InvoicesCard({ invoices, linkable }: { invoices: InvoiceRefRow[] | null; linkable: boolean }) {
+  return (
+    <Card title="Client invoices" subtitle="Read-only financial references from System D through the authorized D → B interface." padded={false}>
+      {invoices === null ? (
+        <div className="p-5"><Unavailable reason="Finance or the D → B integration is switched off." /></div>
+      ) : invoices.length === 0 ? (
+        <div className="p-5"><EmptyState title="No invoices recorded for this company" /></div>
+      ) : (
+        <table className="table-base">
+          <thead><tr><th>Invoice</th><th>Project</th><th>Issued</th><th className="text-end">Total</th><th className="text-end">Balance</th><th>Status</th></tr></thead>
+          <tbody>
+            {invoices.map((v) => (
+              <tr key={v.id}>
+                <td className="font-mono text-sm">{v.invoiceNumber}</td>
+                <td>{linkable ? <Link className="hover:underline" href={`/finance/projects/${v.projectId}?tab=invoices`}>{v.projectName}</Link> : v.projectName}{v.projectReference && <span className="block font-mono text-xs text-slate-500">{v.projectReference}</span>}</td>
+                <td className="text-sm">{fmtDate(v.issueDate)}{v.dueDate && <span className="block text-xs text-slate-500">due {fmtDate(v.dueDate)}</span>}</td>
+                <td className="text-end tabular-nums">{formatMoney(v.total, v.currency)}</td>
+                <td className="text-end tabular-nums">{formatMoney(v.balance, v.currency)}</td>
+                <td><StatusBadge status={v.status === "VOID" ? "VOID" : dec(v.balance).isZero() ? "PAID" : "OPEN"} /></td>
               </tr>
             ))}
           </tbody>

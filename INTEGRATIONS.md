@@ -12,7 +12,7 @@ Every interface lives in the owning module's `src/modules/<m>/interface.ts`, che
 | integration.c_a.handover | C → A | Create/associate OPS project + site (Pending Setup), transfer selected approved documents | `ops/interface.receiveHandoverProject`, `receiveHandoverDocument` |
 | integration.c_b.award_registration | C → B | Award registration (company, contacts, project name, reference, awarded value) | `crm/interface.registerAward` |
 | integration.c_d.award | C → D | Confirmed award: reference, client, project, address, contract value + currency, awarded estimate summary, client PO number + document IDs | `finance/interface.receiveAward` |
-| integration.d_b.financial_refs | D → B | Invoice number, date, total, status, balance for a company (read-only) | `finance/interface.listInvoiceRefsForCompany` |
+| integration.d_b.financial_refs | D → B | Invoice number, date, total, status, balance for a company (read-only) | `finance/interface.listInvoiceRefsForCompanies` — ✅ Phase 5 (CRM company "Invoices" tab; unavailable when Finance or the switch is OFF) |
 | integration.d_a.change_orders | D → A | Approved scope change: reference, title, description, scope text, approved date (no monetary values) | `ops/interface.receiveScopeChange` |
 | integration.dashboard.summaries | A/B/C/D → CEO | Aggregated read-only summaries | each module's `interface.getDashboardSummary` |
 

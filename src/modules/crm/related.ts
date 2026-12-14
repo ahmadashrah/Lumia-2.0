@@ -2,6 +2,7 @@ import { isSwitchOn } from "@/modules/platform/switches/service";
 import type { Actor } from "@/modules/platform/context";
 import { listProjectsForCompanies, listProjectsForContacts, type OpsProjectRef } from "@/modules/ops/interface";
 import { listTendersForCompanies, type TenderRef } from "@/modules/tender/interface";
+import { listInvoiceRefsForCompanies, type InvoiceRef } from "@/modules/finance/interface";
 import { crmGuard } from "./access";
 import { aliasIds } from "./interface";
 
@@ -26,4 +27,11 @@ export async function tendersForCompany(actor: Actor, companyId: string): Promis
   await crmGuard(actor, "crm.read", "company.tenders", { type: "CrmCompany", id: companyId });
   if (!(await isSwitchOn("module.tender")) || !(await isSwitchOn("integration.b_c.award_info"))) return null;
   return listTendersForCompanies(await aliasIds("COMPANY", companyId));
+}
+
+/** Invoice references come from System D (read-only). `null` when Finance or the D → B integration is OFF. */
+export async function invoicesForCompany(actor: Actor, companyId: string): Promise<InvoiceRef[] | null> {
+  await crmGuard(actor, "crm.read", "company.invoices", { type: "CrmCompany", id: companyId });
+  if (!(await isSwitchOn("module.finance")) || !(await isSwitchOn("integration.d_b.financial_refs"))) return null;
+  return listInvoiceRefsForCompanies(await aliasIds("COMPANY", companyId));
 }

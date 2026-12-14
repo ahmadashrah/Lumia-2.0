@@ -88,3 +88,23 @@ Mandatory scenarios covered in Phase 4: multiple contractors bidding on one proj
 3. Test data used a fixed site address, so a second run matched the first run's project as a possible duplicate — tests now use unique addresses.
 4. The CRM E2E smoke failed on re-runs because the sample project already had a client selected — the script now clears an existing selection first.
 
+
+## Phase 5 — 2026-12-14
+Commands: `npx vitest run` (three consecutive runs after flaky-test fixes, plus a final run), `npx tsc --noEmit`, `npx eslint .`, `npx next build`, `node e2e/smoke-phase5-finance.mjs` (desktop, CEO).
+
+| Suite | Result |
+|---|---|
+| tests/finance.test.ts (12) | ✅ pass |
+| Earlier suites (80) | ✅ pass |
+| **Total** | **92 / 92 passed** |
+| Typecheck / Lint / Build | ✅ clean |
+| E2E Finance smoke | ✅ 24/24: overhead category; project with generated job number; activation locks contract; budget editor live total + approval; internal PO submit/approve; split expense with live reconciliation; posting; PO overrun flagged; normalized duplicate invoice number rejected with input kept; change order raises revised contract to 105,000; invoice + payment (balance 32,500) + over-payment rejected; receivables list; reversal entries; actual costs net to zero; period close/reopen with reason; CRM "Invoices" tab; global search; dashboard; 0 console errors |
+
+Mandatory scenarios covered in Phase 5: duplicate supplier invoices ✅, split allocations across projects and overhead ✅, currency mixing rejected ✅, PO commitments/overruns without double counting ✅, reversals with append-only ledger (DB trigger verified) ✅, closed/reopened periods ✅, partial payments, credits, holdback, over-application ✅, zero-value calculations (n/a) ✅, closeout blockers ✅, unauthorized access and module OFF ✅, concurrent edits (optimistic versions) ✅.
+
+### Defects found and fixed in Phase 5
+1. Reason checks built with zod reported a type error instead of "a reason is required" when the reason was missing — replaced with a shared `requireReason` helper.
+2. Two intermittent test failures: an audit lookup could pick up a DENIED entry (now filtered by result), and the platform auth test could hit the per-email rate limit on repeated runs (now uses a unique email).
+3. Leaving an expense's Tax field empty made the server reject the document ("enter an amount") — the editor now sends 0 for an empty tax (found by E2E).
+4. Field error lists repeated the field name ("Tax: Tax: …") — the prefix is omitted when the message already names the field.
+5. A zero "approved deductions" figure was shown in red (negative zero) — now displayed unsigned.

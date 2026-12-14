@@ -22,6 +22,7 @@ export const IMPLEMENTED_ROUTES = new Set<string>([
   "/ops", "/ops/projects", "/ops/schedule", "/ops/plans", "/ops/reports", "/ops/scores",
   "/crm", "/crm/companies", "/crm/contacts", "/crm/duplicates", "/search",
   "/tender", "/tender/list", "/tender/calendar", "/tender/reminders",
+  "/finance", "/finance/projects", "/finance/purchase-orders", "/finance/expenses", "/finance/invoices", "/finance/periods", "/finance/settings",
   "/admin/users", "/admin/switches", "/admin/audit", "/account",
 ]);
 
@@ -73,6 +74,7 @@ export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: 
         { href: "/finance/expenses", label: "Expenses" },
         { href: "/finance/invoices", label: "Invoices & payments" },
         { href: "/finance/periods", label: "Periods" },
+        { href: "/finance/settings", label: "Settings" },
       ],
     });
   const admin: NavItem[] = [];

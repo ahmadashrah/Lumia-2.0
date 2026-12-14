@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: **Phase 5 — Finance** (next)
+Current phase: **Phase 6 — Handovers, integrations, providers, reminders** (next)
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -8,8 +8,8 @@ Current phase: **Phase 5 — Finance** (next)
 | 2 | UI shell, OPS projects, scheduling, daily plans, employee reporting | ✅ Complete |
 | 3 | CRM | ✅ Complete |
 | 4 | Tender & Estimating | ✅ Complete |
-| 5 | Finance | ⏳ Next |
-| 6 | Handovers, integrations, providers, reminders, recovery | Pending |
+| 5 | Finance | ✅ Complete |
+| 6 | Handovers, integrations, providers, reminders, recovery | ⏳ Next |
 | 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | Pending |
 | 8 | Testing, mobile, hardening, backup restore, deployment docs | Pending |
 
@@ -50,7 +50,18 @@ Current phase: **Phase 5 — Finance** (next)
 - Deadline calendar (month agenda in each invitation's timezone), dashboard with overdue/countdown, reminder rules page; reminders recalculated and obsolete ones cancelled on every change (D-19). Sending stays OFF until Phase 6 worker + CEO switch.
 - C → B: CRM company pages show the company's tenders read-only (unavailable when Tender or the integration is OFF). Global search includes tenders. Tender files are served through the private file route with Tender access rules.
 
+## Phase 5 — completed
+- Finance schema + migrations `phase5_finance` and `fin_ledger_append_only` (DB trigger blocks UPDATE/DELETE/TRUNCATE of `fin_expense_entry`).
+- Financial projects (job number J-YYYY-NNNN, optional permanent company reference via the platform registry, client snapshot, contract currency/value locked on activation), client POs, supporting documents, financial closeout with blockers and notes.
+- Budgets: original + revisions (copy latest, one draft, approval supersedes previous; no self-approval except CEO). Change orders (signed, approve/reject/void with reason).
+- Internal POs (PO-YYYY-NNNN) with draft → pending → approved/rejected → closed/cancelled; CEO-configured approval limits per approver and currency; commitments = unspent part of approved POs; overruns shown separately.
+- Expenses: supplier invoices, payroll journals, receipts, other; split allocations across projects (cost category, optional PO) and company overhead categories; live reconciliation; exact reconciliation required to post; duplicate detection (normalized number; similar date+total needs reason); posting into an append-only ledger; corrections by reversal; corrections chain.
+- Periods: close/reopen (reason), history, rejected postings into closed periods, adjustments in reopened periods flagged in the audit log.
+- Receivables: client invoices recorded from the accounting system, partial payments (over-application rejected), payment reversal, credit notes, holdback held/released, void (only without payments/credits), overdue flag.
+- Calculations per FINANCIAL_RULES.md, decimal-exact, per currency, n/a on zero denominators, "projected" labelling; accounting revenue shown as unavailable.
+- UI: Finance dashboard, projects list/new/workspace (summary, budget, POs, actual costs, change orders, invoices & payments, documents), internal POs, expenses list/new/detail, receivables, periods, settings (overhead categories, approval limits).
+- D → B: CRM company "Invoices" tab (read-only; unavailable when Finance or the switch is OFF). Global search includes financial projects. Finance files served through the private file route with Finance access rules.
+
 ## Outstanding / carried forward
-- CRM display of invoice references (D → B) — Phase 5/6.
 - Award workflow, handover, reminder sending worker and providers — Phase 6. Creating a CRM contact from the tender screen (interface exists; UI deferred to Phase 6 handover work).
 - Client reports (AI writer) — Phase 7.

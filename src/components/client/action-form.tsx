@@ -42,7 +42,7 @@ export function FormMessage({ state }: { state: ActionResult | null }) {
         <ul className="mt-1 list-disc ps-5 text-xs">
           {Object.entries(state.fieldErrors).map(([k, v]) => (
             <li key={k}>
-              <span className="font-medium">{k === "_" ? "" : `${humanizeKey(k)}: `}</span>
+              <span className="font-medium">{k === "_" || v.toLowerCase().startsWith(humanizeKey(k).toLowerCase()) ? "" : `${humanizeKey(k)}: `}</span>
               {v}
             </li>
           ))}

@@ -4,11 +4,12 @@ import { isCeo } from "@/modules/platform/permissions/check";
 import { canAccessOpsFile } from "@/modules/ops/interface";
 import { canAccessCrmFile } from "@/modules/crm/interface";
 import { canAccessTenderFile } from "@/modules/tender/interface";
+import { canAccessFinanceFile } from "@/modules/finance/interface";
 
 type Resolver = (actor: Actor, fileId: string) => Promise<boolean | null>;
 
 /** Each module decides access to files attached to its own records. null = "not mine". */
-const RESOLVERS: Resolver[] = [canAccessOpsFile, canAccessCrmFile, canAccessTenderFile];
+const RESOLVERS: Resolver[] = [canAccessOpsFile, canAccessCrmFile, canAccessTenderFile, canAccessFinanceFile];
 
 export function registerFileResolver(r: Resolver) {
   if (!RESOLVERS.includes(r)) RESOLVERS.push(r);
