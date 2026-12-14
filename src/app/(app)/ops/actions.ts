@@ -11,6 +11,7 @@ import { createDocument, addDocumentRevision, archiveDocument, upsertPaintItem, 
 import { createPlan, updatePlan, publishPlan, cancelPlan, acknowledgePlan } from "@/modules/ops/plans";
 import { submitReport, reviseReport } from "@/modules/ops/reports";
 import { addScore, reverseScore } from "@/modules/ops/scores";
+import { setProjectClient, addProjectContact, removeProjectContact, lookupCrmCompanies, lookupCrmContacts } from "@/modules/ops/contacts";
 import type { OpsProjectStatus } from "@prisma/client";
 import { validation } from "@/lib/errors";
 
@@ -279,4 +280,38 @@ export async function reverseScoreAction(_p: ActionResult | null, fd: FormData) 
     revalidatePath("/ops/scores");
     return null;
   }, "Entry reversed.");
+}
+
+// ── A ↔ B: client company and client PMs/superintendents (CRM records, read through the CRM interface) ──
+export async function setProjectClientAction(_p: ActionResult | null, fd: FormData) {
+  return withActor(async (actor) => {
+    await setProjectClient(actor, s(fd, "projectId"), s(fd, "companyId") || null);
+    revalidatePath(`/ops/projects/${s(fd, "projectId")}`);
+    return null;
+  }, "Client saved.");
+}
+
+export async function addProjectContactAction(_p: ActionResult | null, fd: FormData) {
+  return withActor(async (actor) => {
+    if (!s(fd, "crmContactId")) throw validation("Choose a contact.");
+    await addProjectContact(actor, s(fd, "projectId"), { crmContactId: s(fd, "crmContactId"), role: s(fd, "role") as "PROJECT_MANAGER", overrideReason: s(fd, "overrideReason") });
+    revalidatePath(`/ops/projects/${s(fd, "projectId")}`);
+    return null;
+  }, "Contact linked.");
+}
+
+export async function removeProjectContactAction(_p: ActionResult | null, fd: FormData) {
+  return withActor(async (actor) => {
+    await removeProjectContact(actor, s(fd, "projectId"), s(fd, "linkId"));
+    revalidatePath(`/ops/projects/${s(fd, "projectId")}`);
+    return null;
+  });
+}
+
+export async function opsCompanyLookupAction(q: string) {
+  return withActor(async (actor) => (await lookupCrmCompanies(actor, q)).map((c) => ({ id: c.id, label: c.name, sub: c.address })));
+}
+
+export async function opsContactLookupAction(q: string) {
+  return withActor(async (actor) => (await lookupCrmContacts(actor, q)).map((c) => ({ id: c.id, label: c.name, sub: [c.position, c.companyName].filter(Boolean).join(" · ") })));
 }

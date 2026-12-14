@@ -1,13 +1,13 @@
 # Progress
 
-Current phase: **Phase 3 — CRM** (next)
+Current phase: **Phase 4 — Tender & Estimating** (next)
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Repository audit, architecture, DB foundation, auth, permissions, audit | ✅ Complete |
 | 2 | UI shell, OPS projects, scheduling, daily plans, employee reporting | ✅ Complete |
-| 3 | CRM | ⏳ Next |
-| 4 | Tender & Estimating | Pending |
+| 3 | CRM | ✅ Complete |
+| 4 | Tender & Estimating | ⏳ Next |
 | 5 | Finance | Pending |
 | 6 | Handovers, integrations, providers, reminders, recovery | Pending |
 | 7 | AI report writer, CEO Command Centre, switches, emergency shutdown | Pending |
@@ -32,7 +32,15 @@ Current phase: **Phase 3 — CRM** (next)
 - Field mobile UI (English + Arabic RTL): My Work Today home (project, site address, manager call button, plan + acknowledgement state, Upload Photos, Submit Daily Report, Drawings, Paint Colours, My Score, My Reports — each ≤ 2 taps), plan reading + acknowledgement, daily report form with on-device drafts and explicit offline queue, camera photo capture with device queue, drawings, paint colours, score history, own reports with revisions.
 - Private file route `/api/files/[id]` with per-module access resolvers.
 
+## Phase 3 — completed
+- CRM schema + migration `phase3_crm`: companies (legal/operating names, type, phone, email, website, background, notes, custom fields, office/mailing/billing addresses), contacts (names, position, department, professional roles, multiple emails/phones with primary), employment history, append-only relationship history, documents stored once and linked to many profiles, merge records, duplicate dismissals.
+- Duplicate detection (D-29) on create with a documented override; duplicate review page; authorized manual merge of companies and contacts (D-28); "not a duplicate" dismissals.
+- Employer change closes the open employment record (kept forever) and opens a new one; former contacts remain visible on the old company.
+- CRM interface (`src/modules/crm/interface.ts`): basic lookups with merge resolution, OPS/Tender pickers, project-contact validation (D-27), contact creation from Tender, CRM file access, global-search contribution.
+- OPS ↔ CRM (A ↔ B): project client company and client PMs/superintendents linked through the interface; CRM profiles list OPS projects read-only; both sides show "unavailable" (not empty) when the other module or the integration is OFF.
+- Global search page across OPS and CRM, scoped to each user's permissions.
+- Forms now keep user input after server-side rejections (D-15).
+
 ## Outstanding / carried forward
-- Global search page (`/search`) — Phase 3 (needs module data). Hidden until then (D-13).
-- Project contacts card shows linked CRM contacts count only; full CRM lookup arrives with Phase 3.
+- CRM display of authoritative tender/estimate/award records (C → B) and invoice references (D → B) — added with Phases 4–6 when those modules exist.
 - Client reports (AI writer) — Phase 7.

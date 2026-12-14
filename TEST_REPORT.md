@@ -48,3 +48,22 @@ Mandatory scenarios covered in Phase 2: unauthorized project access ✅, termina
 4. Plan version history showed the publisher as "Unknown" → publisher included in the user lookup.
 5. Turbopack file-tracing warning from storage path resolution → paths marked as runtime-only.
 
+## Phase 3 — 2026-12-14
+Commands: `npx vitest run` (twice consecutively), `npx tsc --noEmit`, `npx eslint .`, `npx next build`, `node e2e/smoke-phase3-crm.mjs` (desktop, CEO), regression `node e2e/smoke-phase2-field.mjs` on a fresh fixture.
+
+| Suite | Result |
+|---|---|
+| tests/crm.test.ts (12) | ✅ pass |
+| Earlier suites (51) | ✅ pass |
+| **Total** | **63 / 63 passed (2 consecutive runs)** |
+| Typecheck / Lint / Build | ✅ clean |
+| E2E CRM smoke | ✅ 9/9: company created; duplicate warning shown and the typed input kept; override with reason; contact with employer; client + PM linked on an OPS project through the CRM picker; contact profile lists the OPS project; merged record redirects to the survivor; global search finds the contact; 0 console errors |
+| E2E field regression (Phase 2) | ✅ 9/9 |
+
+Mandatory scenarios covered in Phase 3: duplicate clients ✅ (name variants, phone formats, company domains; free mail domains ignored), duplicate contacts ✅ (email, phone, order-insensitive name), unavailable modules ✅ (CRM OFF → CRM blocked, OPS keeps working and shows contacts as unavailable; A↔B integration OFF → links retained but unavailable), unauthorized access ✅ (DENIED audited), changed employer history preserved ✅, merge keeps references from OPS valid ✅.
+
+### Defects found and fixed in Phase 3
+1. Forms lost all typed input when the server rejected a submission (React's automatic form reset) — fixed in `ActionForm` (D-15).
+2. Error lists showed raw field keys (e.g. `duplicateOverrideReason`) — keys are now humanized.
+3. Test data used fixed phone numbers, so a second test run found duplicates from the first — tests now generate unique numbers (suite verified on two consecutive runs).
+

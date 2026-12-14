@@ -5,9 +5,9 @@ Every interface lives in the owning module's `src/modules/<m>/interface.ts`, che
 ## Integration switches (all default ON — explicitly authorized interfaces)
 | Switch | Direction | Permitted data | Interface |
 |---|---|---|---|
-| integration.a_b.project_contacts | A ↔ B | OPS project ↔ CRM contact IDs with role PM/Superintendent; contact display fields (name, company, email, phone) read-only | `crm/interface.getContactsBasic`, `crm/interface.validateProjectContacts`, `ops/interface.listProjectsForContact` |
-| integration.b_c.client_lookup | B → C | Company/contact search results (id, names, email, phone, address) | `crm/interface.searchCompanies`, `searchContacts` |
-| integration.b_c.contact_create | C → B | Create a CRM contact (name, company, position, email, phone, role) by a user who also holds `crm.edit` | `crm/interface.createContactFromTender` |
+| integration.a_b.project_contacts | A ↔ B | OPS project ↔ CRM contact IDs with role PM/Superintendent; contact display fields (name, company, email, phone) read-only | `crm/interface.getContactsBasic`, `getCompaniesBasic`, `searchCompanies`/`searchContacts` (OPS pickers), `validateProjectContact`; `ops/interface.listProjectsForContacts`, `listProjectsForCompanies` (CRM profiles) — implemented Phase 3 |
+| integration.b_c.client_lookup | B → C | Company/contact search results (id, names, email, phone, address) | `crm/interface.searchCompanies`, `searchContacts` (with `integration.b_c.client_lookup`) — implemented Phase 3, used by Tender in Phase 4 |
+| integration.b_c.contact_create | C → B | Create a CRM contact (name, company, position, email, phone, role) by a user who also holds `crm.edit` | `crm/interface.createContactFromTender` — implemented Phase 3 |
 | integration.b_c.award_info | C → B | Tender references, estimate totals, award status/value for a company/contact (read-only) | `tender/interface.listTendersForCompany` |
 | integration.c_a.handover | C → A | Create/associate OPS project + site (Pending Setup), transfer selected approved documents | `ops/interface.receiveHandoverProject`, `receiveHandoverDocument` |
 | integration.c_b.award_registration | C → B | Award registration (company, contacts, project name, reference, awarded value) | `crm/interface.registerAward` |
@@ -43,3 +43,8 @@ Configured by the CEO in Admin → Providers. Credentials encrypted (AES-256-GCM
 - SMS: Twilio (REST) or Sandbox.
 - AI: Anthropic Messages API (restricted report writer only) or Sandbox.
 `LUMIA_FORCE_SANDBOX_PROVIDERS=true` forces sandbox providers in development and tests.
+
+## Merged CRM records
+Other modules store CRM ids. When CRM records are merged (DECISIONS D-28), the merged record is kept with `mergedIntoId`;
+`getContactsBasic` / `getCompaniesBasic` resolve any stored id to the surviving record (`mergedFrom: true`), so references held by OPS (and later Tender/Finance) never break and no other module's tables are modified by CRM.
+When CRM or an integration switch is OFF, consumers keep their stored ids and show the related data as unavailable.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import clsx from "clsx";
 import { buttonClass } from "../ui";
@@ -8,14 +8,28 @@ import { buttonClass } from "../ui";
 export type ActionResult<T = unknown> = { ok: true; data: T; message?: string } | { ok: false; error: string; code?: string; fieldErrors?: Record<string, string> };
 export type FormAction = (prev: ActionResult | null, fd: FormData) => Promise<ActionResult>;
 
+/** Pending state for forms submitted through ActionForm (which does not use the native form action). */
+const PendingContext = createContext(false);
+
 export function SubmitButton({ children, pendingLabel, variant = "primary", size = "md", className, name, value, disabled }: { children: ReactNode; pendingLabel?: string; variant?: "primary" | "secondary" | "danger" | "success" | "ghost"; size?: "sm" | "md" | "lg"; className?: string; name?: string; value?: string; disabled?: boolean }) {
-  const { pending } = useFormStatus();
+  const { pending: nativePending } = useFormStatus();
+  const ctxPending = useContext(PendingContext);
+  const pending = nativePending || ctxPending;
   return (
     <button type="submit" name={name} value={value} disabled={pending || disabled} className={clsx(buttonClass(variant, size), className)} aria-busy={pending}>
       {pending && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />}
       {pending ? (pendingLabel ?? "Working…") : children}
     </button>
   );
+}
+
+/** "duplicateOverrideReason" / "channels.0" → "Duplicate override reason" / "Channels 1". */
+function humanizeKey(k: string) {
+  const words = k
+    .split(".")
+    .map((p) => (/^\d+$/.test(p) ? String(Number(p) + 1) : p.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()))
+    .join(" ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function FormMessage({ state }: { state: ActionResult | null }) {
@@ -28,7 +42,7 @@ export function FormMessage({ state }: { state: ActionResult | null }) {
         <ul className="mt-1 list-disc ps-5 text-xs">
           {Object.entries(state.fieldErrors).map(([k, v]) => (
             <li key={k}>
-              <span className="font-medium">{k === "_" ? "" : `${k}: `}</span>
+              <span className="font-medium">{k === "_" ? "" : `${humanizeKey(k)}: `}</span>
               {v}
             </li>
           ))}
@@ -57,7 +71,7 @@ export function ActionForm({
   onSuccess?: (data: unknown) => void;
   messagePosition?: "top" | "bottom";
 }) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, isPending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   const handled = useRef<ActionResult | null>(null);
   useEffect(() => {
@@ -68,10 +82,23 @@ export function ActionForm({
     }
   }, [state, resetOnSuccess, onSuccess]);
   return (
-    <form ref={ref} action={formAction} className={clsx("space-y-4", className)}>
-      {messagePosition === "top" && <FormMessage state={state} />}
-      {children}
-      {messagePosition === "bottom" && <FormMessage state={state} />}
+    // Submitted via onSubmit + transition (not the native form action) so React does not reset
+    // the user's input when the server rejects it (validation errors, duplicate warnings, conflicts).
+    <form
+      ref={ref}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (isPending) return;
+        const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+        startTransition(() => formAction(fd));
+      }}
+      className={clsx("space-y-4", className)}
+    >
+      <PendingContext.Provider value={isPending}>
+        {messagePosition === "top" && <FormMessage state={state} />}
+        {children}
+        {messagePosition === "bottom" && <FormMessage state={state} />}
+      </PendingContext.Provider>
     </form>
   );
 }

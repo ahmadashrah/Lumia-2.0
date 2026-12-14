@@ -20,6 +20,7 @@ export interface NavItem {
 export const IMPLEMENTED_ROUTES = new Set<string>([
   "/field",
   "/ops", "/ops/projects", "/ops/schedule", "/ops/plans", "/ops/reports", "/ops/scores",
+  "/crm", "/crm/companies", "/crm/contacts", "/crm/duplicates", "/search",
   "/admin/users", "/admin/switches", "/admin/audit", "/account",
 ]);
 

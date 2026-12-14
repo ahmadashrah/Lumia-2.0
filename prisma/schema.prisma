@@ -35,25 +35,25 @@ enum UserStatus {
 }
 
 model User {
-  id                 String     @id @default(cuid())
-  email              String     @unique
-  name               String
-  role               Role
-  status             UserStatus @default(ACTIVE)
-  passwordHash       String
-  mustChangePassword Boolean    @default(true)
-  mfaSecretEnc       String?
-  mfaEnabled         Boolean    @default(false)
+  id                  String     @id @default(cuid())
+  email               String     @unique
+  name                String
+  role                Role
+  status              UserStatus @default(ACTIVE)
+  passwordHash        String
+  mustChangePassword  Boolean    @default(true)
+  mfaSecretEnc        String?
+  mfaEnabled          Boolean    @default(false)
   mfaPendingSecretEnc String?
-  mfaLastUsedStep    Int?
-  passwordChangedAt  DateTime?
-  phone              String?
-  preferredLanguage  String     @default("en")
-  failedLoginCount   Int        @default(0)
-  lockedUntil        DateTime?
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
-  version            Int        @default(0)
+  mfaLastUsedStep     Int?
+  passwordChangedAt   DateTime?
+  phone               String?
+  preferredLanguage   String     @default("en")
+  failedLoginCount    Int        @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  version             Int        @default(0)
 
   sessions    Session[]
   permissions PermissionGrant[] @relation("grantee")
@@ -256,37 +256,37 @@ model OpsCounter {
 }
 
 model OpsProject {
-  id               String           @id @default(cuid())
-  code             String           @unique
-  name             String
-  status           OpsProjectStatus @default(PENDING_SETUP)
-  description      String?
+  id                       String           @id @default(cuid())
+  code                     String           @unique
+  name                     String
+  status                   OpsProjectStatus @default(PENDING_SETUP)
+  description              String?
   /// CRM company id (System B owns the record; displayed through the CRM interface).
-  clientCompanyId  String?
+  clientCompanyId          String?
   /// Platform registry link + immutable reference copy (immutable, therefore safe to display).
-  companyProjectId String?          @unique
-  companyReference String?
-  sourceTenderId   String?          @unique
-  plannedStart     DateTime?        @db.Date
-  plannedEnd       DateTime?        @db.Date
-  actualStart      DateTime?        @db.Date
-  actualEnd        DateTime?        @db.Date
+  companyProjectId         String?          @unique
+  companyReference         String?
+  sourceTenderId           String?          @unique
+  plannedStart             DateTime?        @db.Date
+  plannedEnd               DateTime?        @db.Date
+  actualStart              DateTime?        @db.Date
+  actualEnd                DateTime?        @db.Date
   completionOverrideReason String?
-  createdById      String
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  version          Int              @default(0)
+  createdById              String
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+  version                  Int              @default(0)
 
-  sites       OpsSite[]
-  members     OpsProjectMember[]
-  contacts    OpsProjectContact[]
-  phases      OpsPhase[]
-  documents   OpsDocument[]
-  paintItems  OpsPaintItem[]
-  photos      OpsPhoto[]
-  assignments OpsAssignment[]
-  plans       OpsDailyPlan[]
-  reports     OpsReport[]
+  sites        OpsSite[]
+  members      OpsProjectMember[]
+  contacts     OpsProjectContact[]
+  phases       OpsPhase[]
+  documents    OpsDocument[]
+  paintItems   OpsPaintItem[]
+  photos       OpsPhoto[]
+  assignments  OpsAssignment[]
+  plans        OpsDailyPlan[]
+  reports      OpsReport[]
   scopeChanges OpsScopeChange[]
 
   @@index([status])
@@ -362,20 +362,20 @@ enum OpsPhaseStatus {
 }
 
 model OpsPhase {
-  id              String         @id @default(cuid())
+  id              String             @id @default(cuid())
   projectId       String
-  project         OpsProject     @relation(fields: [projectId], references: [id])
+  project         OpsProject         @relation(fields: [projectId], references: [id])
   name            String
-  sortOrder       Int            @default(0)
-  plannedStart    DateTime?      @db.Date
-  plannedEnd      DateTime?      @db.Date
-  actualStart     DateTime?      @db.Date
-  actualEnd       DateTime?      @db.Date
-  percentComplete Int            @default(0)
-  status          OpsPhaseStatus @default(NOT_STARTED)
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  version         Int            @default(0)
+  sortOrder       Int                @default(0)
+  plannedStart    DateTime?          @db.Date
+  plannedEnd      DateTime?          @db.Date
+  actualStart     DateTime?          @db.Date
+  actualEnd       DateTime?          @db.Date
+  percentComplete Int                @default(0)
+  status          OpsPhaseStatus     @default(NOT_STARTED)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  version         Int                @default(0)
   progressLog     OpsPhaseProgress[]
 
   @@index([projectId])
@@ -427,19 +427,19 @@ enum OpsDocCategory {
 }
 
 model OpsDocument {
-  id           String         @id @default(cuid())
-  projectId    String
-  project      OpsProject     @relation(fields: [projectId], references: [id])
-  siteId       String?
-  category     OpsDocCategory
-  title        String
+  id          String                @id @default(cuid())
+  projectId   String
+  project     OpsProject            @relation(fields: [projectId], references: [id])
+  siteId      String?
+  category    OpsDocCategory
+  title       String
   /// "manual" or "tender-handover"
-  source       String         @default("manual")
-  sourceRef    String?        @unique
-  archived     Boolean        @default(false)
-  createdById  String
-  createdAt    DateTime       @default(now())
-  revisions    OpsDocumentRevision[]
+  source      String                @default("manual")
+  sourceRef   String?               @unique
+  archived    Boolean               @default(false)
+  createdById String
+  createdAt   DateTime              @default(now())
+  revisions   OpsDocumentRevision[]
 
   @@index([projectId])
   @@map("ops_document")
@@ -511,20 +511,20 @@ enum OpsPlanStatus {
 }
 
 model OpsDailyPlan {
-  id             String        @id @default(cuid())
-  projectId      String
-  project        OpsProject    @relation(fields: [projectId], references: [id])
-  siteId         String?
-  planDate       DateTime      @db.Date
-  status         OpsPlanStatus @default(DRAFT)
+  id                    String        @id @default(cuid())
+  projectId             String
+  project               OpsProject    @relation(fields: [projectId], references: [id])
+  siteId                String?
+  planDate              DateTime      @db.Date
+  status                OpsPlanStatus @default(DRAFT)
   /// Published version number (0 = never published). Acknowledgements bind to a version.
-  publishedVersion Int         @default(0)
-  hasUnpublishedChanges Boolean @default(true)
-  notes          String?
-  createdById    String
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  version        Int           @default(0)
+  publishedVersion      Int           @default(0)
+  hasUnpublishedChanges Boolean       @default(true)
+  notes                 String?
+  createdById           String
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  version               Int           @default(0)
 
   tasks     OpsPlanTask[]
   assignees OpsPlanAssignee[]
@@ -569,10 +569,10 @@ model OpsPlanAssignee {
 }
 
 model OpsPlanDocument {
-  id                String       @id @default(cuid())
-  planId            String
-  plan              OpsDailyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  opsDocumentId     String
+  id            String       @id @default(cuid())
+  planId        String
+  plan          OpsDailyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  opsDocumentId String
 
   @@unique([planId, opsDocumentId])
   @@map("ops_plan_document")
@@ -609,21 +609,21 @@ model OpsPlanAck {
 }
 
 model OpsReport {
-  id                 String     @id @default(cuid())
+  id                 String              @id @default(cuid())
   projectId          String
-  project            OpsProject @relation(fields: [projectId], references: [id])
+  project            OpsProject          @relation(fields: [projectId], references: [id])
   siteId             String?
   planId             String?
   authorId           String
-  reportDate         DateTime   @db.Date
-  language           String     @default("en")
+  reportDate         DateTime            @db.Date
+  language           String              @default("en")
   workCompleted      String
   workRemaining      String?
   problems           String?
   notes              String?
-  clientSubmissionId String     @unique
-  currentRevision    Int        @default(1)
-  submittedAt        DateTime   @default(now())
+  clientSubmissionId String              @unique
+  currentRevision    Int                 @default(1)
+  submittedAt        DateTime            @default(now())
   revisions          OpsReportRevision[]
   photos             OpsPhoto[]
 
@@ -669,16 +669,260 @@ model OpsScoreEntry {
 
 /// Approved operational scope changes received from Finance (D → A). Read-only in OPS except acknowledgement.
 model OpsScopeChange {
-  id              String     @id @default(cuid())
-  projectId       String
-  project         OpsProject @relation(fields: [projectId], references: [id])
-  sourceKey       String     @unique
-  title           String
-  description     String
-  approvedAt      DateTime
-  receivedAt      DateTime   @default(now())
+  id               String     @id @default(cuid())
+  projectId        String
+  project          OpsProject @relation(fields: [projectId], references: [id])
+  sourceKey        String     @unique
+  title            String
+  description      String
+  approvedAt       DateTime
+  receivedAt       DateTime   @default(now())
   acknowledgedById String?
-  acknowledgedAt  DateTime?
+  acknowledgedAt   DateTime?
 
   @@map("ops_scope_change")
+}
+
+// ───────────────────────────── System B — CRM (crm_) ─────────────────────────────
+
+enum CrmCompanyType {
+  GENERAL_CONTRACTOR
+  OWNER
+  PROPERTY_MANAGER
+  DEVELOPER
+  CONSULTANT
+  SUBCONTRACTOR
+  OTHER
+}
+
+enum CrmRecordStatus {
+  ACTIVE
+  ARCHIVED
+  MERGED
+}
+
+enum CrmContactRole {
+  PROJECT_MANAGER
+  SUPERINTENDENT
+  ESTIMATOR
+  EXECUTIVE
+  PROPERTY_MANAGER
+  ACCOUNTS_PAYABLE
+  OTHER
+}
+
+enum CrmAddressKind {
+  OFFICE
+  MAILING
+  BILLING
+}
+
+enum CrmChannelKind {
+  EMAIL
+  PHONE
+  MOBILE
+}
+
+enum CrmInteractionKind {
+  NOTE
+  CALL
+  MEETING
+  EMAIL
+  SITE_VISIT
+  OTHER
+}
+
+model CrmCompany {
+  id              String          @id @default(cuid())
+  legalName       String
+  operatingName   String?
+  /// Normalized name used for duplicate detection (lowercase, punctuation and legal suffixes removed).
+  normalizedName  String
+  type            CrmCompanyType  @default(OTHER)
+  phone           String?
+  phoneNormalized String?
+  email           String?
+  emailDomain     String?
+  website         String?
+  background      String?
+  notes           String?
+  customFields    Json            @default("[]")
+  status          CrmRecordStatus @default(ACTIVE)
+  mergedIntoId    String?
+  createdById     String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  version         Int             @default(0)
+
+  addresses     CrmAddress[]
+  employments   CrmEmployment[]
+  interactions  CrmInteraction[]
+  documentLinks CrmDocumentLink[]
+
+  @@index([normalizedName])
+  @@index([phoneNormalized])
+  @@index([emailDomain])
+  @@index([status])
+  @@map("crm_company")
+}
+
+model CrmAddress {
+  id         String         @id @default(cuid())
+  companyId  String
+  company    CrmCompany     @relation(fields: [companyId], references: [id])
+  kind       CrmAddressKind
+  line1      String
+  line2      String?
+  city       String?
+  region     String?
+  postalCode String?
+  country    String?
+
+  @@unique([companyId, kind])
+  @@map("crm_address")
+}
+
+model CrmContact {
+  id               String           @id @default(cuid())
+  firstName        String
+  lastName         String
+  normalizedName   String
+  /// Current employer (denormalized from the open employment record).
+  currentCompanyId String?
+  position         String?
+  department       String?
+  roles            CrmContactRole[]
+  notes            String?
+  status           CrmRecordStatus  @default(ACTIVE)
+  mergedIntoId     String?
+  createdById      String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  version          Int              @default(0)
+
+  channels      CrmContactChannel[]
+  employments   CrmEmployment[]
+  interactions  CrmInteraction[]
+  documentLinks CrmDocumentLink[]
+
+  @@index([normalizedName])
+  @@index([currentCompanyId])
+  @@index([status])
+  @@map("crm_contact")
+}
+
+model CrmContactChannel {
+  id         String         @id @default(cuid())
+  contactId  String
+  contact    CrmContact     @relation(fields: [contactId], references: [id])
+  kind       CrmChannelKind
+  value      String
+  normalized String
+  label      String?
+  isPrimary  Boolean        @default(false)
+
+  @@unique([contactId, kind, normalized])
+  @@index([normalized])
+  @@map("crm_contact_channel")
+}
+
+/// Employment history: rows are closed (endDate/current=false), never deleted, when a contact changes employer.
+model CrmEmployment {
+  id           String     @id @default(cuid())
+  contactId    String
+  contact      CrmContact @relation(fields: [contactId], references: [id])
+  companyId    String
+  company      CrmCompany @relation(fields: [companyId], references: [id])
+  position     String?
+  department   String?
+  startDate    DateTime?  @db.Date
+  endDate      DateTime?  @db.Date
+  current      Boolean    @default(true)
+  note         String?
+  recordedById String
+  recordedAt   DateTime   @default(now())
+
+  @@index([contactId])
+  @@index([companyId])
+  @@map("crm_employment")
+}
+
+/// Relationship history (append-only by service design).
+model CrmInteraction {
+  id          String             @id @default(cuid())
+  companyId   String?
+  company     CrmCompany?        @relation(fields: [companyId], references: [id])
+  contactId   String?
+  contact     CrmContact?        @relation(fields: [contactId], references: [id])
+  kind        CrmInteractionKind
+  occurredAt  DateTime
+  summary     String
+  createdById String
+  createdAt   DateTime           @default(now())
+
+  @@index([companyId])
+  @@index([contactId])
+  @@map("crm_interaction")
+}
+
+/// A CRM document is stored once and linked to many companies/contacts. CRM uploads are historical / non-authoritative.
+model CrmDocument {
+  id           String            @id @default(cuid())
+  title        String
+  category     String
+  fileId       String
+  notes        String?
+  documentDate DateTime?         @db.Date
+  uploadedById String
+  uploadedAt   DateTime          @default(now())
+  archived     Boolean           @default(false)
+  links        CrmDocumentLink[]
+
+  @@index([fileId])
+  @@map("crm_document")
+}
+
+model CrmDocumentLink {
+  id         String      @id @default(cuid())
+  documentId String
+  document   CrmDocument @relation(fields: [documentId], references: [id])
+  companyId  String?
+  company    CrmCompany? @relation(fields: [companyId], references: [id])
+  contactId  String?
+  contact    CrmContact? @relation(fields: [contactId], references: [id])
+  linkedById String
+  linkedAt   DateTime    @default(now())
+
+  @@unique([documentId, companyId, contactId])
+  @@index([companyId])
+  @@index([contactId])
+  @@map("crm_document_link")
+}
+
+model CrmMerge {
+  id         String   @id @default(cuid())
+  kind       String
+  survivorId String
+  mergedId   String   @unique
+  snapshot   Json
+  reason     String
+  mergedById String
+  mergedAt   DateTime @default(now())
+
+  @@index([survivorId])
+  @@map("crm_merge")
+}
+
+/// Authorized "not a duplicate" decisions so the same pair is not proposed again.
+model CrmDuplicateDismissal {
+  id            String   @id @default(cuid())
+  kind          String
+  aId           String
+  bId           String
+  reason        String
+  dismissedById String
+  dismissedAt   DateTime @default(now())
+
+  @@unique([kind, aId, bId])
+  @@map("crm_duplicate_dismissal")
 }

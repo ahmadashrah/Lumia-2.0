@@ -5,7 +5,8 @@
 import { db } from "@/lib/db";
 import type { Actor } from "@/modules/platform/context";
 import { can } from "@/modules/platform/permissions/check";
-import { hasProjectAccess } from "./access";
+import { hasProjectAccess, visibleProjectIds } from "./access";
+import { assertIntegrationEnabled, isModuleEnabled } from "@/modules/platform/switches/service";
 
 /** File download authorization for files owned by OPS records. */
 export async function canAccessOpsFile(actor: Actor, fileId: string): Promise<boolean | null> {
@@ -21,4 +22,44 @@ export async function canAccessOpsFile(actor: Actor, fileId: string): Promise<bo
   if (photo) return hasProjectAccess(actor, photo.projectId);
   if (score) return score.userId === actor.userId || can(actor, "ops.scores.manage");
   return false;
+}
+
+export interface OpsProjectRef {
+  id: string;
+  code: string;
+  reference: string | null;
+  name: string;
+  status: string;
+  role?: string;
+  linkedFrom?: string;
+  removed?: boolean;
+}
+
+/** A ↔ B: OPS projects where the given CRM contact ids are linked as PM/superintendent (read-only basics). */
+export async function listProjectsForContacts(contactIds: string[]): Promise<OpsProjectRef[]> {
+  await assertIntegrationEnabled("integration.a_b.project_contacts");
+  if (!contactIds.length) return [];
+  const links = await db.opsProjectContact.findMany({ where: { crmContactId: { in: contactIds } }, include: { project: true }, orderBy: { addedAt: "desc" } });
+  return links.map((l) => ({ id: l.project.id, code: l.project.code, reference: l.project.companyReference, name: l.project.name, status: l.project.status, role: l.role, removed: !!l.removedAt }));
+}
+
+/** A ↔ B: OPS projects whose client is one of the given CRM company ids. */
+export async function listProjectsForCompanies(companyIds: string[]): Promise<OpsProjectRef[]> {
+  await assertIntegrationEnabled("integration.a_b.project_contacts");
+  if (!companyIds.length) return [];
+  const rows = await db.opsProject.findMany({ where: { clientCompanyId: { in: companyIds } }, orderBy: { createdAt: "desc" } });
+  return rows.map((p) => ({ id: p.id, code: p.code, reference: p.companyReference, name: p.name, status: p.status }));
+}
+
+/** Global search (OPS part): only projects the actor can see. */
+export async function opsSearch(actor: Actor, q: string) {
+  const term = q.trim();
+  if (term.length < 2 || !(await isModuleEnabled("ops"))) return [];
+  if (!["ops.field.use", "ops.projects.manage", "ops.projects.read_all", "ops.plans.manage", "ops.reports.read"].some((p) => can(actor, p))) return [];
+  const ids = await visibleProjectIds(actor);
+  return db.opsProject.findMany({
+    where: { ...(ids === "all" ? {} : { id: { in: ids } }), OR: [{ name: { contains: term, mode: "insensitive" } }, { code: { contains: term, mode: "insensitive" } }, { companyReference: { contains: term, mode: "insensitive" } }] },
+    select: { id: true, code: true, name: true, status: true, companyReference: true },
+    take: 15,
+  });
 }

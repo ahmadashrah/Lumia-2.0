@@ -2,11 +2,12 @@ import "server-only";
 import type { Actor } from "@/modules/platform/context";
 import { isCeo } from "@/modules/platform/permissions/check";
 import { canAccessOpsFile } from "@/modules/ops/interface";
+import { canAccessCrmFile } from "@/modules/crm/interface";
 
 type Resolver = (actor: Actor, fileId: string) => Promise<boolean | null>;
 
 /** Each module decides access to files attached to its own records. null = "not mine". */
-const RESOLVERS: Resolver[] = [canAccessOpsFile];
+const RESOLVERS: Resolver[] = [canAccessOpsFile, canAccessCrmFile];
 
 export function registerFileResolver(r: Resolver) {
   if (!RESOLVERS.includes(r)) RESOLVERS.push(r);

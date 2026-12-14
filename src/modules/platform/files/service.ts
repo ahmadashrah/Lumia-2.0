@@ -70,3 +70,8 @@ export async function readFileBytes(fileId: string) {
 export async function getFileMeta(fileId: string) {
   return db.storedFile.findUnique({ where: { id: fileId } });
 }
+
+/** Released (CLEAN/UNSCANNED) files of a module with the given content hash — used to store a document once. */
+export async function findFilesByHash(ownerModule: StoreFileInput["ownerModule"], sha256: string) {
+  return db.storedFile.findMany({ where: { ownerModule, sha256, scanStatus: { in: ["CLEAN", "UNSCANNED"] } }, select: { id: true, originalName: true } });
+}

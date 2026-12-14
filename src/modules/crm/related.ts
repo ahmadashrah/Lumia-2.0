@@ -1,0 +1,21 @@
+import { isSwitchOn } from "@/modules/platform/switches/service";
+import type { Actor } from "@/modules/platform/context";
+import { listProjectsForCompanies, listProjectsForContacts, type OpsProjectRef } from "@/modules/ops/interface";
+import { crmGuard } from "./access";
+import { aliasIds } from "./interface";
+
+/**
+ * Projects shown on CRM profiles come from OPS through the A ↔ B interface.
+ * Returns `null` (shown as unavailable, never as "no projects") when OPS or the integration is OFF.
+ */
+export async function projectsForContact(actor: Actor, contactId: string): Promise<OpsProjectRef[] | null> {
+  await crmGuard(actor, "crm.read", "contact.projects", { type: "CrmContact", id: contactId });
+  if (!(await isSwitchOn("module.ops")) || !(await isSwitchOn("integration.a_b.project_contacts"))) return null;
+  return listProjectsForContacts(await aliasIds("CONTACT", contactId));
+}
+
+export async function projectsForCompany(actor: Actor, companyId: string): Promise<OpsProjectRef[] | null> {
+  await crmGuard(actor, "crm.read", "company.projects", { type: "CrmCompany", id: companyId });
+  if (!(await isSwitchOn("module.ops")) || !(await isSwitchOn("integration.a_b.project_contacts"))) return null;
+  return listProjectsForCompanies(await aliasIds("COMPANY", companyId));
+}
