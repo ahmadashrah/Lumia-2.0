@@ -148,9 +148,9 @@ export async function uploadPhoto(actor: Actor, input: { projectId: string; site
   }
 }
 
-export async function listPhotos(actor: Actor, projectId: string, opts: { reportId?: string; take?: number } = {}) {
+export async function listPhotos(actor: Actor, projectId: string, opts: { reportId?: string; take?: number; mine?: boolean } = {}) {
   await opsGuard(actor, [...MANAGEMENT_PERMS, "ops.field.use"], "photo.list", projectId);
-  return db.opsPhoto.findMany({ where: { projectId, ...(opts.reportId ? { reportId: opts.reportId } : {}) }, orderBy: { uploadedAt: "desc" }, take: opts.take ?? 200 });
+  return db.opsPhoto.findMany({ where: { projectId, ...(opts.reportId ? { reportId: opts.reportId } : {}), ...(opts.mine ? { uploadedById: actor.userId! } : {}) }, orderBy: { uploadedAt: "desc" }, take: opts.take ?? 200 });
 }
 
 export async function setPhotoClientApproval(actor: Actor, photoId: string, approved: boolean) {

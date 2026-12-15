@@ -7,6 +7,13 @@ import { recordAudit } from "@/modules/platform/audit/service";
 import { getUsersBasic } from "@/modules/platform/users/service";
 import { opsGuard, visibleProjectIds, MANAGEMENT_PERMS } from "./access";
 
+const hhmm = z
+  .string()
+  .trim()
+  .optional()
+  .transform((s) => s || null)
+  .refine((s) => s === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(s), "Use HH:MM");
+
 export const assignmentInput = z
   .object({
     projectId: z.string().min(1),
@@ -16,9 +23,12 @@ export const assignmentInput = z
     startDate: z.string().transform(parseDateOnly),
     endDate: z.string().transform(parseDateOnly),
     notes: z.string().trim().max(1000).optional().transform((s) => s || null),
+    workStart: hhmm,
+    workEnd: hhmm,
     overrideReason: z.string().trim().max(1000).optional().transform((s) => s || null),
   })
-  .refine((v) => v.startDate <= v.endDate, { message: "End date must be on or after start date", path: ["endDate"] });
+  .refine((v) => v.startDate <= v.endDate, { message: "End date must be on or after start date", path: ["endDate"] })
+  .refine((v) => !v.workStart || !v.workEnd || v.workStart < v.workEnd, { message: "End time must be after start time", path: ["workEnd"] });
 
 export interface AssignmentConflict {
   assignmentId: string;
@@ -84,6 +94,26 @@ export async function cancelAssignment(actor: Actor, assignmentId: string, reaso
   return db.$transaction(async (tx) => {
     const u = await tx.opsAssignment.update({ where: { id: assignmentId }, data: { cancelledAt: new Date(), cancelledById: actor.userId } });
     await recordAudit(tx, actor, { module: "ops", action: "assignment.cancel", entityType: "OpsAssignment", entityId: assignmentId, before: a, reason, result: "SUCCESS" });
+    return u;
+  });
+}
+
+/**
+ * Change an assignment's working hours or responsibilities. The employee sees it marked as changed
+ * with the change note (published schedule change).
+ */
+export async function updateAssignmentDetails(actor: Actor, assignmentId: string, input: { workStart?: string; workEnd?: string; notes?: string; changeNote: string }) {
+  const a = await db.opsAssignment.findUnique({ where: { id: assignmentId } });
+  if (!a) throw notFound("Assignment");
+  await opsGuard(actor, "ops.schedule.manage", "assignment.update", a.projectId);
+  if (a.cancelledAt) throw validation("This assignment is cancelled.");
+  const data = z
+    .object({ workStart: hhmm, workEnd: hhmm, notes: z.string().trim().max(1000).optional().transform((s) => s || null), changeNote: z.string().trim().min(3, "Describe the change for the employee").max(500) })
+    .refine((v) => !v.workStart || !v.workEnd || v.workStart < v.workEnd, { message: "End time must be after start time", path: ["workEnd"] })
+    .parse(input);
+  return db.$transaction(async (tx) => {
+    const u = await tx.opsAssignment.update({ where: { id: assignmentId }, data: { ...data, changedAt: new Date() } });
+    await recordAudit(tx, actor, { module: "ops", action: "assignment.update", entityType: "OpsAssignment", entityId: assignmentId, before: { workStart: a.workStart, workEnd: a.workEnd, notes: a.notes }, after: data, reason: data.changeNote, result: "SUCCESS" });
     return u;
   });
 }

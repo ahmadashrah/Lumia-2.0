@@ -33,6 +33,8 @@ Source of truth in code: `src/modules/platform/permissions/catalog.ts`. Checks a
 | ops.plans.manage | Create/publish daily plans | Executive, Manager |
 | ops.field.use | Own plans, acknowledgements, reports, photos | all staff |
 | ops.reports.read | Read employee reports | Executive, Manager |
+| ops.messages.manage | Answer all employee-portal messages (operations management inbox) | eligible: Executive, Manager — not in templates, CEO grants |
+| ops.announcements.manage | Publish, translate and remove portal announcements | eligible: Executive, Manager — not in templates, CEO grants |
 | ops.scores.manage | Manual points | Executive, Manager |
 | ops.client_reports.prepare | Prepare client report emails | Executive, Manager |
 | ops.client_reports.send | Approve & send client reports | Executive, Manager |

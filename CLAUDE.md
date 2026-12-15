@@ -19,6 +19,12 @@ Read PROGRESS.md first, then the doc relevant to your phase (ARCHITECTURE, INTEG
 - Never send real email/SMS in dev/test (`LUMIA_FORCE_SANDBOX_PROVIDERS=true`). Never run destructive DB commands against non-test DBs.
 - Unavailable data is shown as unavailable (`<Unavailable/>`), never as zero.
 
+## Employee portal (OPS amendment V2.1)
+- Lives in `src/app/(portal)/field` and is part of OPS. It uses the same users, `ops.field.use`, project scope (`opsGuard`) and audit. Never add a separate employee store.
+- Every portal string comes from `src/i18n/locales/<lang>.json`, and the keys must match across languages (a test checks this). Never machine-translate: content translations are entered by managers (`ops_translation`), and a missing one shows the original, marked.
+- Employees see only their own records and assigned projects: never budgets, contracts, finance, estimating, CRM notes, others' points or admin controls. Phone numbers only with consent (`ops_contact_consent`).
+- Messages are append-only (DB trigger). Portal messaging is internal only, with no AI replies or external channels.
+
 ## Commands
 `npm run typecheck` · `npm run lint` · `npm test` (uses `.env.test` → `lumia_test`, non-destructive `migrate deploy`) · `npm run build` · `npm run worker`
 

@@ -260,3 +260,38 @@ Not tested:
 3. 10 pages overflowed on a 390 px phone (unwrapped tables, wide card header actions, grid children). Fixed with table scrolling on small screens, card header wrapping and `min-w-0` on cards.
 4. AI drafting did not require the catalogued `ops.ai.use` permission (a Phase 7 gap). It is now enforced and tested.
 5. The README backup section described commands and flags that did not exist; it was rewritten.
+
+## Employee Portal (OPS amendment V2.1) — 2026-12-15
+Commands run (final run, after all portal changes): `npx tsc --noEmit`, `npx eslint .`, `npm test`, `npx next build`, `npm run worker -- --once`, plus the E2E and accessibility scripts below against `next start` on localhost with fresh fixtures.
+
+| Suite | Result |
+|---|---|
+| tests/portal.test.ts (19) | ✅ pass |
+| Earlier suites | ✅ pass |
+| **Total** | **145 / 145 passed (16 files)** |
+| Typecheck / Lint / Build | ✅ clean |
+| Worker single cycle (`--once`) | ✅ runs |
+| E2E `smoke-portal.mjs` (Pixel 7, en + ar, manager reply) | ✅ 44 checks, 0 failures, 0 console errors |
+| Accessibility `a11y-portal.mjs` (axe-core 4, WCAG 2.1 A/AA, 13 pages × en + ar) | ✅ 26 / 26 pages, no violations (after the contrast fixes below) |
+| E2E Phase 8 mobile sweep (updated for the language screen) | ✅ exit 0: 22 checks printed, including 39/39 manager pages without overflow; 0 console errors. The earlier record says 28/28; the only script change is the language step, so the counts were tallied differently, and every printed check passed |
+| E2E Phase 7 regression | ✅ 39/39, 0 console errors |
+
+Acceptance criteria (§14) and where they were verified:
+- English/Arabic switch, RTL, persistence: unit tests (dictionary parity, `dir`, stored preference) and E2E (welcome screen, `dir=rtl`, switch in Profile survives reload).
+- Plan within 2 interactions: E2E, one tap from home. Acknowledge or ask for clarification, where a question is not an acknowledgement: unit test and E2E. Revised plan needs a new acknowledgement and stale translations are removed: unit test.
+- Arabic report stored verbatim with materials; resubmission not duplicated: unit test; E2E report in Arabic.
+- Multiple photos; an interrupted upload retried without a duplicate: unit test (idempotency key) and E2E (two photos in one go).
+- Offline: E2E (phone offline → "Waiting to send", never "Received"; online → Try again → server-confirmed).
+- Own points with reasons, issuer and project; cannot modify or view others': unit tests.
+- Contact management: unit tests (contacts, consent) and E2E (question → manager inbox → reply → employee sees it as new).
+- Unauthorized project, plan, thread and financial access rejected: unit tests; E2E (`/finance`, `/ops/messages`, `/admin/users` refused for field employees).
+- Suspended account loses its session; OPS switch OFF closes the portal: unit tests.
+- Audit: acknowledgement, report, upload, clarification, point-question, photo-correction, reply and language changes produce audit rows (unit tests). Messages cannot be updated or deleted (trigger test).
+
+Defects found and fixed during this phase:
+- An offline report was labelled "Failed" instead of "Waiting to send" (found by E2E).
+- Colour contrast below AA on the project code and the green confirm button (found by axe).
+- Mixed English/Arabic text ordering in the plan header (seen in screenshots).
+- Service order: permission check now runs before validation in messaging and announcements.
+
+Not tested: real devices (only Playwright device emulation), screen readers, and native-speaker review of the Arabic text.

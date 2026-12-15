@@ -99,6 +99,9 @@ for (const [lang, em, temp] of [["en", enEmail, enTemp], ["ar", arEmail, arTemp]
   await f.fill("input[name=next]", `Field-Sweep-Passw0rd-${tag}`);
   await f.fill("input[name=confirm]", `Field-Sweep-Passw0rd-${tag}`);
   await f.click("button[type=submit]");
+  // Employee portal V2.1: the first sign-in asks for the language.
+  await f.waitForURL((u) => u.pathname === "/field/welcome");
+  await f.click(`button[name=lang][value=${lang}]`);
   await f.waitForURL((u) => u.pathname === "/field");
   check(!(await overflow(f)).page, `${lang}: field home fits the phone`);
   if (lang === "ar") check((await f.locator("html").getAttribute("dir")) === "rtl" || (await f.locator("[dir=rtl]").count()) > 0, "ar: right-to-left layout");

@@ -1,5 +1,6 @@
 "use client";
 
+import { PORTAL_LANGUAGES } from "@/i18n/field";
 import { useState } from "react";
 import { ActionForm, SubmitButton, type FormAction } from "@/components/client/action-form";
 import { buttonClass } from "@/components/ui";
@@ -14,7 +15,7 @@ export function PlanEditor({
   people: Array<{ id: string; name: string; role: string }>;
   sites: Array<{ id: string; name: string }>;
   documents: Array<{ id: string; title: string; category: string }>;
-  initial: { siteId: string | null; notes: string | null; assigneeIds: string[]; documentIds: string[]; tasks: EditorTask[]; planDate?: string };
+  initial: { siteId: string | null; notes: string | null; contentLanguage?: string; assigneeIds: string[]; documentIds: string[]; tasks: EditorTask[]; planDate?: string };
   submitLabel: string;
   showDate?: boolean;
 }) {
@@ -78,7 +79,8 @@ export function PlanEditor({
           </div>
         </fieldset>
       )}
-      <label className="block"><span className="label">Notes for the crew</span><textarea name="notes" defaultValue={initial.notes ?? ""} rows={3} className="input" /></label>
+      <label className="block"><span className="label">Language this plan is written in</span><select name="contentLanguage" defaultValue={initial.contentLanguage ?? "en"} className="input sm:w-48">{PORTAL_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
+      <label className="block"><span className="label">Special instructions for the crew</span><textarea name="notes" defaultValue={initial.notes ?? ""} rows={3} className="input" /></label>
       <SubmitButton>{submitLabel}</SubmitButton>
     </ActionForm>
   );

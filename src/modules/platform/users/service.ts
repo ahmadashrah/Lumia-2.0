@@ -197,3 +197,14 @@ export async function usersWithPermission(permission: string | string[]) {
   const perms = Array.isArray(permission) ? permission : [permission];
   return db.user.findMany({ where: { status: "ACTIVE", OR: [{ role: "CEO" }, { permissions: { some: { permission: { in: perms } } } }] }, select: { id: true, name: true, email: true, phone: true, role: true }, orderBy: { name: "asc" } });
 }
+
+/** Self-service: the signed-in user sets their own interface language (employee portal). */
+export async function setMyLanguage(actor: Actor, language: string, allowed: readonly string[]) {
+  if (!actor.userId) throw new AppError("UNAUTHENTICATED", "Please sign in.");
+  const lang = z.string().trim().refine((l) => allowed.includes(l), "Unsupported language").parse(language);
+  const u = await db.user.findUniqueOrThrow({ where: { id: actor.userId }, select: { preferredLanguage: true, languageConfirmedAt: true } });
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: actor.userId! }, data: { preferredLanguage: lang, languageConfirmedAt: u.languageConfirmedAt ?? new Date() } });
+    await recordAudit(tx, actor, { module: "platform", action: "user.language.set", entityType: "User", entityId: actor.userId!, before: { preferredLanguage: u.preferredLanguage }, after: { preferredLanguage: lang }, result: "SUCCESS" });
+  });
+}

@@ -31,6 +31,20 @@ Status per requirement is tracked in PROGRESS.md. Nothing outside this register 
 - R2.9 Scoreboards: manual +/- points with reason, responsible user, timestamp, optional evidence; employees see own score; no AI/automatic penalties.
 - R2.10 Client daily reports: AI (if ON) translates/rewrites selected text only → subject, body, clarifications; originals side by side; human approves exact email/recipients/attachments; any change invalidates approval; manual path when AI OFF.
 
+## R2-P — Employee Portal (OPS amendment V2.1)
+Part of OPS (System A): same accounts, permissions (`ops.field.use`), records and audit. There is no separate employee database.
+- R2-P.1 English and Arabic with full right-to-left layout; chosen at first sign-in, changeable any time in Profile, stored on the user. Labels, errors and validation messages are in hand-maintained files (`src/i18n/locales/*.json`); more languages are added there. No AI translation.
+- R2-P.2 Managers enter plan, scope, site-instruction and announcement translations by hand. A missing translation shows the original, marked as untranslated. A changed original removes its old translations. Employee reports keep their original language.
+- R2-P.3 Home: name, date, assigned projects (a selector if several), address with an "Open directions" button, managers and superintendents, working hours (changes marked), plan status, points, unsent reports, announcements. With no work assigned, a contact-management option is shown. No financial or admin data.
+- R2-P.4 Project info (read-only): site access, staff, scope, phases, own responsibilities, documents (current revision only), paint list, photos. No GPS.
+- R2-P.5 Daily plan: tasks, areas, priorities, expected results, documents, special instructions, responsible manager, and two buttons: "I have read and understood the plan." / "قرأت وفهمت خطة العمل." and "I need clarification." / "أحتاج إلى توضيح.". A clarification is a message to management, not an acknowledgement. A revision needs a new acknowledgement.
+- R2-P.6 Daily report: name, project and date filled in; work completed and remaining, problems, materials/equipment, comments, photos. Save draft → Preview → Submit. Status is Draft, Waiting to send, Failed or Received. "Received" is shown only after the server confirms. Offline drafts and queue; revisions keep the original.
+- R2-P.7 Photos: camera or multiple selection, preview with descriptions, linked to a project or today's report, progress bar, retry without duplicates. Employees cannot delete photos; they request a correction through management. No facial recognition, AI or location tracking.
+- R2-P.8 My points: total, earned, deducted, each entry's date, reason, issuer and project, plus "Ask about this". Own points only, read-only, no rankings.
+- R2-P.9 Contacts and messages: project managers and superintendents (phone shown only with that person's consent), operations management, CEO-approved company contacts. Internal messages with topics, unread markers, append-only history. Human-written only; nothing leaves LUMIA.
+- R2-P.10 Schedule: today and this week, read-only, with changes and cancellations marked. No payroll, time tracking or attendance.
+- R2-P.11 Mobile first: bottom navigation (Home, Schedule, Reports, Points, Profile), large touch targets, light and dark modes, every button working.
+
 ## R3 — System B CRM
 - R3.1 Companies: legal/operating names, office/mailing/billing addresses, phone, email, website, background, relationship history, notes, custom fields, contacts, projects, documents.
 - R3.2 Contacts: name, employer, position, department, emails/phones, professional roles, projects, notes, employment & relationship history; contact roles PM/superintendent/estimator/executive/property manager/AP.

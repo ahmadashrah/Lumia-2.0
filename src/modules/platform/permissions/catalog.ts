@@ -32,6 +32,8 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "ops.scores.manage", module: "ops", label: "Manage scoreboards", description: "Manually add or deduct employee points.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.client_reports.prepare", module: "ops", label: "Prepare client reports", description: "Prepare client daily report emails (manual or AI-assisted).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.client_reports.send", module: "ops", label: "Approve & send client reports", description: "Approve exact email content, recipients and attachments, and initiate sending.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.messages.manage", module: "ops", label: "Operations management inbox", description: "Read and answer every employee message, including messages not tied to a project (otherwise managers see messages for their own projects).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.announcements.manage", module: "ops", label: "Publish announcements", description: "Publish and withdraw announcements shown on the employee home screen.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.ai.use", module: "ops", label: "Use AI report writer", description: "Request AI translation/rewrite of selected report text (only when AI switch is ON).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
 
   // System B — CRM

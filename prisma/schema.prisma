@@ -49,6 +49,8 @@ model User {
   passwordChangedAt   DateTime?
   phone               String?
   preferredLanguage   String     @default("en")
+  /// Set when the user picked their interface language (employee portal first sign-in).
+  languageConfirmedAt DateTime?
   failedLoginCount    Int        @default(0)
   lockedUntil         DateTime?
   createdAt           DateTime   @default(now())
@@ -396,6 +398,9 @@ model OpsProject {
   name                     String
   status                   OpsProjectStatus @default(PENDING_SETUP)
   description              String?
+  /// Scope of work published to assigned employees (original language = contentLanguage).
+  scopeOfWork              String?
+  contentLanguage          String           @default("en")
   /// CRM company id (System B owns the record; displayed through the CRM interface).
   clientCompanyId          String?
   /// Platform registry link + immutable reference copy (immutable, therefore safe to display).
@@ -412,17 +417,17 @@ model OpsProject {
   updatedAt                DateTime         @updatedAt
   version                  Int              @default(0)
 
-  sites        OpsSite[]
-  members      OpsProjectMember[]
-  contacts     OpsProjectContact[]
-  phases       OpsPhase[]
-  documents    OpsDocument[]
-  paintItems   OpsPaintItem[]
-  photos       OpsPhoto[]
-  assignments  OpsAssignment[]
-  plans        OpsDailyPlan[]
-  reports      OpsReport[]
-  scopeChanges OpsScopeChange[]
+  sites         OpsSite[]
+  members       OpsProjectMember[]
+  contacts      OpsProjectContact[]
+  phases        OpsPhase[]
+  documents     OpsDocument[]
+  paintItems    OpsPaintItem[]
+  photos        OpsPhoto[]
+  assignments   OpsAssignment[]
+  plans         OpsDailyPlan[]
+  reports       OpsReport[]
+  scopeChanges  OpsScopeChange[]
   clientReports OpsClientReport[]
 
   @@index([status])
@@ -453,6 +458,7 @@ model OpsSite {
 enum OpsMemberRole {
   MANAGER
   EMPLOYEE
+  SUPERINTENDENT
 }
 
 model OpsProjectMember {
@@ -541,6 +547,12 @@ model OpsAssignment {
   startDate      DateTime   @db.Date
   endDate        DateTime   @db.Date
   notes          String?
+  /// Working hours shown to the employee (HH:MM, local site time). Optional.
+  workStart      String?
+  workEnd        String?
+  /// Set when a published assignment is changed, so the employee sees it was changed.
+  changedAt      DateTime?
+  changeNote     String?
   overrideReason String?
   overrideById   String?
   createdById    String
@@ -657,6 +669,7 @@ model OpsDailyPlan {
   publishedVersion      Int           @default(0)
   hasUnpublishedChanges Boolean       @default(true)
   notes                 String?
+  contentLanguage       String        @default("en")
   createdById           String
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
@@ -756,6 +769,7 @@ model OpsReport {
   workCompleted      String
   workRemaining      String?
   problems           String?
+  materialsNeeded    String?
   notes              String?
   clientSubmissionId String              @unique
   currentRevision    Int                 @default(1)
@@ -770,18 +784,19 @@ model OpsReport {
 
 /// Revision 1 is the original submission; later revisions never overwrite it.
 model OpsReportRevision {
-  id            String    @id @default(cuid())
-  reportId      String
-  report        OpsReport @relation(fields: [reportId], references: [id])
-  revision      Int
-  language      String
-  workCompleted String
-  workRemaining String?
-  problems      String?
-  notes         String?
-  reason        String?
-  editedById    String
-  editedAt      DateTime  @default(now())
+  id              String    @id @default(cuid())
+  reportId        String
+  report          OpsReport @relation(fields: [reportId], references: [id])
+  revision        Int
+  language        String
+  workCompleted   String
+  workRemaining   String?
+  problems        String?
+  materialsNeeded String?
+  notes           String?
+  reason          String?
+  editedById      String
+  editedAt        DateTime  @default(now())
 
   @@unique([reportId, revision])
   @@map("ops_report_revision")
@@ -1892,36 +1907,36 @@ enum OpsClientReportStatus {
 /// A client daily report email prepared from selected employee report text and client-approved photos.
 /// Prepared manually or with the restricted AI writer; sent only after a person approves the exact email.
 model OpsClientReport {
-  id                String                @id @default(cuid())
-  projectId         String
-  project           OpsProject            @relation(fields: [projectId], references: [id])
-  reportDate        DateTime              @db.Date
-  status            OpsClientReportStatus @default(DRAFT)
-  preparation       String                // MANUAL | AI
+  id             String                 @id @default(cuid())
+  projectId      String
+  project        OpsProject             @relation(fields: [projectId], references: [id])
+  reportDate     DateTime               @db.Date
+  status         OpsClientReportStatus  @default(DRAFT)
+  preparation    String // MANUAL | AI
   /// Snapshot of the selected original text: [{ reportId, revision, authorName, language, section, text }]
-  sourceSnapshot    Json
-  subject           String
-  body              String
+  sourceSnapshot Json
+  subject        String
+  body           String
   /// Points the writer (or the fact check) wants a person to review: [{ source: "AI" | "CHECK", text }]
-  clarifications    Json                  @default("[]")
+  clarifications Json                   @default("[]")
   /// [{ contactId, name, email }] — client PMs / superintendents linked to the project
-  recipients        Json                  @default("[]")
+  recipients     Json                   @default("[]")
   /// Client-approved project photos attached to the email
-  photoIds          String[]
-  aiRuns            OpsClientReportAiRun[]
-  approvedAt        DateTime?
-  approvedById      String?
+  photoIds       String[]
+  aiRuns         OpsClientReportAiRun[]
+  approvedAt     DateTime?
+  approvedById   String?
   /// sha256 of subject, body, recipients and attachments at approval; any change clears the approval
-  approvalHash      String?
-  messageId         String?
-  sentAt            DateTime?
-  sendError         String?
-  cancelledAt       DateTime?
-  cancelReason      String?
-  createdById       String
-  createdAt         DateTime              @default(now())
-  updatedAt         DateTime              @updatedAt
-  version           Int                   @default(1)
+  approvalHash   String?
+  messageId      String?
+  sentAt         DateTime?
+  sendError      String?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  createdById    String
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  version        Int                    @default(1)
 
   @@index([projectId, reportDate])
   @@map("ops_client_report")
@@ -1950,3 +1965,126 @@ model OpsClientReportAiRun {
   @@map("ops_client_report_ai_run")
 }
 
+// ---------------------------------------------------------------------------
+// Employee portal (OPS amendment V2.1)
+// ---------------------------------------------------------------------------
+
+/// Manually entered translations of OPS content (never machine translated).
+/// entityType: PROJECT_SCOPE | SITE_INSTRUCTIONS | PLAN | PLAN_TASK | ANNOUNCEMENT
+model OpsTranslation {
+  id          String   @id @default(cuid())
+  entityType  String
+  entityId    String
+  field       String
+  language    String
+  text        String
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  @@unique([entityType, entityId, field, language])
+  @@index([entityType, entityId])
+  @@map("ops_translation")
+}
+
+model OpsAnnouncement {
+  id           String    @id @default(cuid())
+  /// null = all field employees; otherwise employees working on that project.
+  projectId    String?
+  title        String
+  body         String
+  language     String    @default("en")
+  important    Boolean   @default(true)
+  createdById  String
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime?
+  archivedAt   DateTime?
+  archivedById String?
+
+  @@index([projectId])
+  @@map("ops_announcement")
+}
+
+enum OpsThreadCategory {
+  WORK_INSTRUCTIONS
+  PLAN_QUESTION
+  SITE_PROBLEM
+  MATERIALS
+  SAFETY
+  SCORE_CLARIFICATION
+  PHOTO_CORRECTION
+  OTHER
+}
+
+/// Internal conversation between one employee and authorized management. Human-written only.
+model OpsMessageThread {
+  id            String            @id @default(cuid())
+  employeeId    String
+  projectId     String?
+  category      OpsThreadCategory
+  subject       String
+  planId        String?
+  planVersion   Int?
+  scoreEntryId  String?
+  photoId       String?
+  status        String            @default("OPEN")
+  createdAt     DateTime          @default(now())
+  lastMessageAt DateTime          @default(now())
+  closedAt      DateTime?
+  closedById    String?
+  messages      OpsMessage[]
+  reads         OpsThreadRead[]
+
+  @@index([employeeId])
+  @@index([projectId])
+  @@index([lastMessageAt])
+  @@map("ops_message_thread")
+}
+
+model OpsMessage {
+  id        String           @id @default(cuid())
+  threadId  String
+  thread    OpsMessageThread @relation(fields: [threadId], references: [id])
+  authorId  String
+  body      String
+  createdAt DateTime         @default(now())
+
+  @@index([threadId])
+  @@map("ops_message")
+}
+
+model OpsThreadRead {
+  id         String           @id @default(cuid())
+  threadId   String
+  thread     OpsMessageThread @relation(fields: [threadId], references: [id])
+  userId     String
+  lastReadAt DateTime
+
+  @@unique([threadId, userId])
+  @@map("ops_thread_read")
+}
+
+/// Company contacts shown to all field employees. Only the CEO adds or removes them.
+model OpsPortalContact {
+  id           String    @id @default(cuid())
+  name         String
+  title        String
+  phone        String?
+  email        String?
+  sortOrder    Int       @default(0)
+  approvedById String
+  approvedAt   DateTime  @default(now())
+  archivedAt   DateTime?
+
+  @@map("ops_portal_contact")
+}
+
+/// Permission to show a staff member's phone number to field employees (default: not shown).
+model OpsContactConsent {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  sharePhone Boolean  @default(false)
+  setById    String
+  setAt      DateTime @updatedAt
+
+  @@map("ops_contact_consent")
+}

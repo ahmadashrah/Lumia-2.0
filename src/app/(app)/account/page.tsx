@@ -3,11 +3,14 @@ import { Card, DefinitionList, PageHeader, Badge } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/client/action-form";
 import { changePasswordAction } from "@/app/login/actions";
 import { PERMISSIONS } from "@/modules/platform/permissions/catalog";
+import { getContactConsent } from "@/modules/ops/messages";
+import { setContactConsentAction } from "@/app/(app)/ops/actions";
 
 export const metadata = { title: "My account" };
 
 export default async function AccountPage() {
   const { user, actor } = await requireAuth();
+  const sharePhone = await getContactConsent(user.id);
   const perms = user.role === "CEO" ? ["All permissions (CEO)"] : PERMISSIONS.filter((p) => actor.permissions.has(p.key)).map((p) => p.label);
   return (
     <>
@@ -28,6 +31,17 @@ export default async function AccountPage() {
             <SubmitButton>Change password</SubmitButton>
           </ActionForm>
         </Card>
+        {user.role !== "FIELD" && (
+          <Card title="Employee portal contact">
+            <ActionForm action={setContactConsentAction}>
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" name="sharePhone" defaultChecked={sharePhone} className="mt-1 h-4 w-4" />
+                <span>Show my phone number{user.phone ? ` (${user.phone})` : ""} to field employees on projects I manage. Off by default; employees can always send me an in-app message.</span>
+              </label>
+              <SubmitButton size="sm">Save</SubmitButton>
+            </ActionForm>
+          </Card>
+        )}
       </div>
     </>
   );

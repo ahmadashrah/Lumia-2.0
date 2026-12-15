@@ -109,7 +109,49 @@ Current phase: **All 8 phases complete.** Remaining items need external credenti
   - README: installation, configuration, startup, testing, deployment, backups and restoration, operating the service.
   - ARCHITECTURE, PERMISSIONS, INTEGRATIONS updated; DECISIONS D-58 to D-61 added.
 
+## Employee Portal (OPS amendment V2.1) — completed 2026-12-15
+Built inside OPS, reusing its accounts, permissions, records and audit. Migration `20261215090000_employee_portal`.
+1. **Navigation, sign-in and languages:**
+   - mobile portal shell with a bottom navigation;
+   - English and Arabic locale files with full RTL;
+   - language chosen at first sign-in, changeable in Profile and stored on the user;
+   - translated error and validation messages;
+   - in-portal password change.
+2. **Home, project, scope, schedule, plans:**
+   - home with a project selector, address and directions, staff, working hours with change marks, plan status, points, unsent reports and announcements;
+   - read-only project information (current document revisions only);
+   - today/week schedule;
+   - plan with responsible manager, acknowledgement and "I need clarification";
+   - manager-entered translations (plans, scope, site instructions, announcements), marked when missing and removed when the original changes;
+   - superintendent role and working hours on assignments.
+3. **Reports, photos, offline:**
+   - report form with a materials field, Save draft, Preview and Submit;
+   - Draft / Waiting to send / Failed / Received status, where "Received" needs server confirmation;
+   - offline queue revalidated by the server;
+   - photo preview with descriptions, per-photo progress, link to today's report, idempotent retry;
+   - "My photos" with a correction request.
+4. **Points, messages, contacts, notifications:**
+   - My points (total, earned, deducted, issuer, project, corrections, "Ask about this");
+   - contacts (project managers and superintendents, phone only with consent; operations management; CEO-approved company contacts);
+   - employee messages with topics, unread markers and append-only history;
+   - staff inbox `/ops/messages` with replies and closing;
+   - announcements `/ops/announcements`;
+   - CEO page `/ops/portal-contacts`;
+   - phone-sharing setting on My account;
+   - unread badges.
+5. **Testing:**
+   - `tests/portal.test.ts` (19 acceptance tests);
+   - E2E `e2e/smoke-portal.mjs` (English and Arabic on a Pixel 7, offline sync, manager reply);
+   - axe accessibility check `e2e/a11y-portal.mjs`;
+   - regressions re-run;
+   - defects fixed: an offline report was shown as "Failed" instead of "Waiting to send"; low contrast on the project code and success buttons; mixed English/Arabic ordering in the plan header.
+
 ## Outstanding / carried forward
+- Employee portal:
+  - no push, email or SMS notifications (in-app only, D-68);
+  - no UI for the CEO to set another person's phone-sharing consent (D-66);
+  - plan photos are not modelled (D-71);
+  - Arabic translations of the UI were written by the developer, not reviewed by a native speaker; a company review is recommended before rollout.
 - Real email/SMS credentials (DECISIONS D-49).
 - A real Anthropic API key for the AI writer (DECISIONS D-55); until then only the Sandbox AI is usable.
 - Backup schedule, retention and off-site copy location are CEO/IT decisions (D-61); S3 file storage must be backed up with the bucket's own versioning or replication.

@@ -7,6 +7,8 @@ import { ActionForm, SubmitButton, ConfirmAction } from "@/components/client/act
 import { updateProjectAction, setProjectStatusAction, upsertSiteAction, setSiteActiveAction, addMemberAction, removeMemberAction, acknowledgeScopeChangeAction } from "../../actions";
 import { HandoverReceiptsCard } from "../../../handover-receipts";
 import { ProjectContactsCard } from "./contacts-card";
+import { ProjectTranslationsCard } from "../../translation-cards";
+import { PORTAL_LANGUAGES } from "@/i18n/field";
 
 type Project = Awaited<ReturnType<typeof getProject>>;
 const NEXT: Record<string, Array<{ status: string; label: string; reason: boolean; tone: "primary" | "secondary" | "danger" | "success" }>> = {
@@ -29,7 +31,9 @@ export async function OverviewTab({ actor, project, manage }: { actor: Actor; pr
               <input type="hidden" name="projectId" value={project.id} />
               <input type="hidden" name="version" value={project.version} />
               <label className="block"><span className="label">Name</span><input name="name" defaultValue={project.name} required className="input" /></label>
-              <label className="block"><span className="label">Description / scope</span><textarea name="description" defaultValue={project.description ?? ""} rows={3} className="input" /></label>
+              <label className="block"><span className="label">Internal description (office only)</span><textarea name="description" defaultValue={project.description ?? ""} rows={2} className="input" /></label>
+              <label className="block"><span className="label">Scope of work (shown to assigned employees)</span><textarea name="scopeOfWork" defaultValue={project.scopeOfWork ?? ""} rows={4} className="input" /></label>
+              <label className="block"><span className="label">Language of scope and site instructions</span><select name="contentLanguage" defaultValue={project.contentLanguage} className="input sm:w-48">{PORTAL_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}</select></label>
               <div className="grid gap-3 sm:grid-cols-4">
                 <label className="block"><span className="label">Planned start</span><input type="date" name="plannedStart" defaultValue={d(project.plannedStart)} className="input" /></label>
                 <label className="block"><span className="label">Planned end</span><input type="date" name="plannedEnd" defaultValue={d(project.plannedEnd)} className="input" /></label>
@@ -51,6 +55,7 @@ export async function OverviewTab({ actor, project, manage }: { actor: Actor; pr
           )}
         </Card>
 
+        {manage && <ProjectTranslationsCard project={project} />}
         <Card title={`Sites (${project.sites.length})`}>
           <div className="space-y-3">
             {project.sites.map((s) => (
@@ -99,7 +104,7 @@ export async function OverviewTab({ actor, project, manage }: { actor: Actor; pr
                   <option value="">Select person…</option>
                   {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
                 </select>
-                <select name="role" className="input w-36"><option value="EMPLOYEE">Employee</option><option value="MANAGER">Manager</option></select>
+                <select name="role" className="input w-40"><option value="EMPLOYEE">Employee</option><option value="SUPERINTENDENT">Superintendent</option><option value="MANAGER">Manager</option></select>
                 <SubmitButton variant="secondary">Add</SubmitButton>
               </div>
             </ActionForm>

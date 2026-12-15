@@ -18,6 +18,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 <div><dt className="label">Work completed</dt><dd className="whitespace-pre-line">{rev.workCompleted}</dd></div>
                 {rev.workRemaining && <div><dt className="label">Work remaining</dt><dd className="whitespace-pre-line">{rev.workRemaining}</dd></div>}
                 {rev.problems && <div><dt className="label text-red-600">Problems</dt><dd className="whitespace-pre-line">{rev.problems}</dd></div>}
+                {rev.materialsNeeded && <div><dt className="label">Materials / equipment needed</dt><dd className="whitespace-pre-line">{rev.materialsNeeded}</dd></div>}
                 {rev.notes && <div><dt className="label">Notes</dt><dd className="whitespace-pre-line">{rev.notes}</dd></div>}
               </dl>
             </Card>

@@ -19,6 +19,7 @@ export const reportInput = z.object({
   workCompleted: z.string().trim().min(1, "Describe the work completed").max(8000),
   workRemaining: text(8000),
   problems: text(8000),
+  materialsNeeded: text(8000),
   notes: text(8000),
 });
 
@@ -41,7 +42,7 @@ export async function submitReport(actor: Actor, input: z.input<typeof reportInp
     const report = await db.$transaction(async (tx) => {
       const r = await tx.opsReport.create({ data: { ...data, authorId: actor.userId! } });
       await tx.opsReportRevision.create({
-        data: { reportId: r.id, revision: 1, language: data.language, workCompleted: data.workCompleted, workRemaining: data.workRemaining, problems: data.problems, notes: data.notes, reason: "Original submission", editedById: actor.userId! },
+        data: { reportId: r.id, revision: 1, language: data.language, workCompleted: data.workCompleted, workRemaining: data.workRemaining, problems: data.problems, materialsNeeded: data.materialsNeeded, notes: data.notes, reason: "Original submission", editedById: actor.userId! },
       });
       await recordAudit(tx, actor, { module: "ops", action: "report.submit", entityType: "OpsReport", entityId: r.id, after: r, result: "SUCCESS" });
       return r;
@@ -55,16 +56,16 @@ export async function submitReport(actor: Actor, input: z.input<typeof reportInp
 }
 
 /** Only the author may revise; every revision is kept. */
-export async function reviseReport(actor: Actor, reportId: string, input: { workCompleted: string; workRemaining?: string; problems?: string; notes?: string; language?: string; reason: string }) {
+export async function reviseReport(actor: Actor, reportId: string, input: { workCompleted: string; workRemaining?: string; problems?: string; materialsNeeded?: string; notes?: string; language?: string; reason: string }) {
   const r = await db.opsReport.findUnique({ where: { id: reportId } });
   if (!r) throw notFound("Report");
   await opsGuard(actor, "ops.field.use", "report.revise", r.projectId);
   if (r.authorId !== actor.userId) throw rule("Only the author can revise a report.");
-  const data = z.object({ workCompleted: z.string().trim().min(1).max(8000), workRemaining: text(8000), problems: text(8000), notes: text(8000), language: z.string().trim().min(2).max(10).default(r.language), reason: z.string().trim().min(3).max(500) }).parse(input);
+  const data = z.object({ workCompleted: z.string().trim().min(1).max(8000), workRemaining: text(8000), problems: text(8000), materialsNeeded: text(8000), notes: text(8000), language: z.string().trim().min(2).max(10).default(r.language), reason: z.string().trim().min(3).max(500) }).parse(input);
   return db.$transaction(async (tx) => {
     const rev = r.currentRevision + 1;
-    await tx.opsReportRevision.create({ data: { reportId, revision: rev, language: data.language, workCompleted: data.workCompleted, workRemaining: data.workRemaining, problems: data.problems, notes: data.notes, reason: data.reason, editedById: actor.userId! } });
-    const updated = await tx.opsReport.update({ where: { id: reportId }, data: { workCompleted: data.workCompleted, workRemaining: data.workRemaining, problems: data.problems, notes: data.notes, language: data.language, currentRevision: rev } });
+    await tx.opsReportRevision.create({ data: { reportId, revision: rev, language: data.language, workCompleted: data.workCompleted, workRemaining: data.workRemaining, problems: data.problems, materialsNeeded: data.materialsNeeded, notes: data.notes, reason: data.reason, editedById: actor.userId! } });
+    const updated = await tx.opsReport.update({ where: { id: reportId }, data: { workCompleted: data.workCompleted, workRemaining: data.workRemaining, problems: data.problems, materialsNeeded: data.materialsNeeded, notes: data.notes, language: data.language, currentRevision: rev } });
     await recordAudit(tx, actor, { module: "ops", action: "report.revise", entityType: "OpsReport", entityId: reportId, before: r, after: updated, reason: data.reason, result: "SUCCESS" });
     return updated;
   });

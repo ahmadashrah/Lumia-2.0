@@ -27,7 +27,7 @@ export function newClientId(): string {
  * Sends items the employee has explicitly submitted. Safe to repeat: the server deduplicates
  * by clientSubmissionId / clientUploadId, so a retry after a lost response never duplicates.
  */
-export async function processQueue(userId: string): Promise<SyncResult> {
+export async function processQueue(userId: string, onPhotoProgress?: (clientUploadId: string, pct: number) => void): Promise<SyncResult> {
   const res: SyncResult = { reportsSent: 0, reportsFailed: 0, photosUploaded: 0, photosFailed: 0, confirmed: [] };
   const reports = await store.listReports(userId);
   for (const r of reports) {
@@ -42,7 +42,8 @@ export async function processQueue(userId: string): Promise<SyncResult> {
     } else {
       res.reportsFailed++;
       res.lastError = out.error;
-      await store.putReport({ ...r, status: "failed", error: out.error });
+      // No connection = still pending (it will be sent later); a server refusal = failed.
+      await store.putReport({ ...r, status: out.error === "offline" ? "waiting" : "failed", error: out.error });
     }
   }
   for (const p of await store.listPhotos(userId)) {
@@ -52,7 +53,7 @@ export async function processQueue(userId: string): Promise<SyncResult> {
     }
     if (p.reportClientId && !p.reportId) continue; // report not sent yet
     await store.putPhoto({ ...p, status: "uploading" });
-    const up = await uploadPendingPhoto(p);
+    const up = await uploadPendingPhoto(p, (pct) => onPhotoProgress?.(p.clientUploadId, pct));
     if (up.status === "uploaded") {
       res.photosUploaded++;
       await store.deletePhoto(p.clientUploadId);
@@ -78,9 +79,12 @@ async function sendReport(r: QueuedReport): Promise<{ ok: true; reportId: string
       workCompleted: r.workCompleted,
       workRemaining: r.workRemaining,
       problems: r.problems,
+      materialsNeeded: r.materialsNeeded,
       notes: r.notes,
     });
-    return out.ok ? { ok: true, reportId: out.data.reportId, submittedAt: out.data.submittedAt } : { ok: false, error: out.error };
+    // The server re-checks the session, account status and project access on every submission,
+    // so a report saved offline by an employee who has since been suspended is refused here.
+    return out.ok ? { ok: true, reportId: out.data.reportId, submittedAt: out.data.submittedAt } : { ok: false, error: out.code ?? "GENERIC" };
   } catch {
     return { ok: false, error: "offline" };
   }

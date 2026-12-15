@@ -27,7 +27,7 @@ async function main() {
   if (!chain.ok) failures.push(`audit hash chain broken at row ${chain.brokenAt}`);
 
   // The append-only / immutability protections must have been restored with the data.
-  const PROTECTIONS = ["plat_audit_log_no_update", "plat_audit_log_no_truncate", "plat_company_project_immutable", "fin_expense_entry_no_update", "fin_expense_entry_no_truncate"];
+  const PROTECTIONS = ["plat_audit_log_no_update", "plat_audit_log_no_truncate", "plat_company_project_immutable", "fin_expense_entry_no_update", "fin_expense_entry_no_truncate", "ops_message_no_update", "ops_message_no_truncate"];
   const triggers = (await db.$queryRaw<{ tgname: string }[]>`SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgenabled <> 'D'`).map((t) => t.tgname);
   const missingProtections = PROTECTIONS.filter((t) => !triggers.includes(t));
   if (missingProtections.length) failures.push(`append-only protections missing: ${missingProtections.join(", ")}`);

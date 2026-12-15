@@ -5,6 +5,7 @@ import { can } from "@/modules/platform/permissions/check";
 import { Card, PageHeader, StatusBadge, Badge, Notice, fmtDate, fmtDateTime } from "@/components/ui";
 import { ConfirmAction } from "@/components/client/action-form";
 import { PlanEditor } from "../plan-editor";
+import { PlanTranslationsCard } from "../../translation-cards";
 import { planEditorData } from "../data";
 import { updatePlanAction, publishPlanAction, cancelPlanAction } from "../../actions";
 import { PlanView } from "@/components/plan-view";
@@ -51,11 +52,12 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
                 people={editor.people}
                 sites={editor.sites}
                 documents={editor.documents}
-                initial={{ siteId: plan.siteId, notes: plan.notes, assigneeIds: plan.assignees.map((a) => a.userId), documentIds: plan.documents.map((d) => d.opsDocumentId), tasks: plan.tasks.map((t) => ({ description: t.description, workArea: t.workArea ?? "", priority: t.priority, expectedOutcome: t.expectedOutcome ?? "", assigneeIds: t.assigneeIds })) }}
+                initial={{ siteId: plan.siteId, notes: plan.notes, contentLanguage: plan.contentLanguage, assigneeIds: plan.assignees.map((a) => a.userId), documentIds: plan.documents.map((d) => d.opsDocumentId), tasks: plan.tasks.map((t) => ({ description: t.description, workArea: t.workArea ?? "", priority: t.priority, expectedOutcome: t.expectedOutcome ?? "", assigneeIds: t.assigneeIds })) }}
                 submitLabel="Save changes"
               />
             </Card>
           )}
+          {editor && plan.tasks.length > 0 && <PlanTranslationsCard plan={plan} />}
         </div>
         <div className="space-y-6">
           {plan.status === "PUBLISHED" && (

@@ -10,7 +10,7 @@ import { listActiveUsersBasic } from "@/modules/platform/users/service";
 import { addDays, parseDateOnly, startOfMonth, endOfMonth, startOfWeek, todayDateOnly, toDateOnlyString, daysBetweenInclusive } from "@/lib/dates";
 import { Card, PageHeader, Badge, buttonClass, fmtDate } from "@/components/ui";
 import { ActionForm, SubmitButton, ConfirmAction } from "@/components/client/action-form";
-import { createAssignmentAction, cancelAssignmentAction } from "../actions";
+import { createAssignmentAction, cancelAssignmentAction, updateAssignmentDetailsAction } from "../actions";
 
 export const metadata = { title: "Schedule" };
 type View = "day" | "week" | "month" | "gantt";
@@ -58,7 +58,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               <label className="block lg:col-span-2"><span className="label">Employee *</span><select name="userId" required className="input"><option value="">Select…</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}</select></label>
               <label className="block"><span className="label">From *</span><input type="date" name="startDate" required defaultValue={toDateOnlyString(anchor)!} className="input" /></label>
               <label className="block"><span className="label">To *</span><input type="date" name="endDate" required defaultValue={toDateOnlyString(anchor)!} className="input" /></label>
-              <label className="block lg:col-span-2"><span className="label">Notes</span><input name="notes" className="input" /></label>
+              <label className="block"><span className="label">Start time</span><input type="time" name="workStart" className="input" /></label>
+              <label className="block"><span className="label">End time</span><input type="time" name="workEnd" className="input" /></label>
+              <label className="block lg:col-span-2"><span className="label">Responsibilities (shown to the employee)</span><input name="notes" className="input" /></label>
               <label className="block lg:col-span-2"><span className="label">Override reason (only if overlapping)</span><input name="overrideReason" className="input" placeholder="Required to confirm a conflict" /></label>
             </div>
             <SubmitButton>Save assignment</SubmitButton>
@@ -76,7 +78,19 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                   <td>{a.project.name}</td>
                   <td className="text-xs whitespace-nowrap">{toDateOnlyString(a.startDate)} → {toDateOnlyString(a.endDate)}</td>
                   <td className="text-xs">{a.notes}</td>
-                  <td><ConfirmAction action={cancelAssignmentAction} fields={{ assignmentId: a.id }} label="Cancel" confirmText="Cancel this assignment?" requireReason /></td>
+                  <td className="space-y-1">
+                    <details>
+                      <summary className="cursor-pointer text-xs font-semibold text-sky-700">Change hours</summary>
+                      <ActionForm action={updateAssignmentDetailsAction} className="mt-1 w-64 space-y-1">
+                        <input type="hidden" name="assignmentId" value={a.id} />
+                        <div className="flex gap-1"><input type="time" name="workStart" defaultValue={a.workStart ?? ""} className="input" aria-label="Start time" /><input type="time" name="workEnd" defaultValue={a.workEnd ?? ""} className="input" aria-label="End time" /></div>
+                        <input name="notes" defaultValue={a.notes ?? ""} className="input" placeholder="Responsibilities" aria-label="Responsibilities" />
+                        <input name="changeNote" required minLength={3} className="input" placeholder="What changed (shown to employee)" aria-label="Change note" />
+                        <SubmitButton size="sm" variant="secondary">Save change</SubmitButton>
+                      </ActionForm>
+                    </details>
+                    <ConfirmAction action={cancelAssignmentAction} fields={{ assignmentId: a.id }} label="Cancel" confirmText="Cancel this assignment?" requireReason />
+                  </td>
                 </tr>
               ))}
             </tbody>

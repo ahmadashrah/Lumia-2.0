@@ -7,6 +7,7 @@ import type { Actor } from "@/modules/platform/context";
 import { recordAudit } from "@/modules/platform/audit/service";
 import { getUsersBasic } from "@/modules/platform/users/service";
 import { opsGuard, visibleProjectIds, MANAGEMENT_PERMS } from "./access";
+import { invalidateTranslations, TRANSLATION_LANGUAGES } from "./translations";
 
 const optDate = z
   .string()
@@ -34,6 +35,9 @@ export const projectInput = z
     description: optText(4000),
     plannedStart: optDate,
     plannedEnd: optDate,
+    /** Published to assigned employees. Undefined = leave unchanged. */
+    scopeOfWork: z.string().trim().max(8000).optional().transform((v) => (v === undefined ? undefined : v || null)),
+    contentLanguage: z.string().optional().transform((l) => (l && TRANSLATION_LANGUAGES.includes(l) ? l : undefined)),
   })
   .refine((v) => !v.plannedStart || !v.plannedEnd || v.plannedStart <= v.plannedEnd, { message: "Planned end must be on or after planned start", path: ["plannedEnd"] });
 
@@ -59,6 +63,10 @@ export async function updateProject(actor: Actor, projectId: string, expectedVer
     const r = await tx.opsProject.updateMany({ where: { id: projectId, version: expectedVersion }, data: { ...data, ...actual, version: { increment: 1 } } });
     if (r.count === 0) throw conflict("This project was changed by someone else. Reload and try again.");
     const after = await tx.opsProject.findUniqueOrThrow({ where: { id: projectId } });
+    if (after.contentLanguage !== before.contentLanguage) {
+      await invalidateTranslations(tx, "PROJECT_SCOPE", projectId);
+      for (const site of await tx.opsSite.findMany({ where: { projectId }, select: { id: true } })) await invalidateTranslations(tx, "SITE_INSTRUCTIONS", site.id);
+    } else if (after.scopeOfWork !== before.scopeOfWork) await invalidateTranslations(tx, "PROJECT_SCOPE", projectId);
     await recordAudit(tx, actor, { module: "ops", action: "project.update", entityType: "OpsProject", entityId: projectId, before, after, result: "SUCCESS" });
     return after;
   });
@@ -160,6 +168,7 @@ export async function upsertSite(actor: Actor, projectId: string, siteId: string
       const before = await tx.opsSite.findFirst({ where: { id: siteId, projectId } });
       if (!before) throw notFound("Site");
       const s = await tx.opsSite.update({ where: { id: siteId }, data });
+      if ((before.instructions ?? null) !== (s.instructions ?? null)) await invalidateTranslations(tx, "SITE_INSTRUCTIONS", siteId);
       await recordAudit(tx, actor, { module: "ops", action: "site.update", entityType: "OpsSite", entityId: siteId, before, after: s, result: "SUCCESS" });
       return s;
     }
@@ -182,7 +191,7 @@ export async function setSiteActive(actor: Actor, projectId: string, siteId: str
 }
 
 // ── Team ──
-export async function addMember(actor: Actor, projectId: string, userId: string, role: "MANAGER" | "EMPLOYEE") {
+export async function addMember(actor: Actor, projectId: string, userId: string, role: "MANAGER" | "EMPLOYEE" | "SUPERINTENDENT") {
   await opsGuard(actor, "ops.projects.manage", "member.add", projectId);
   const [u] = await getUsersBasic([userId]);
   if (!u || u.status !== "ACTIVE") throw validation("Select an active user.");

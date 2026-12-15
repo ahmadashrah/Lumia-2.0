@@ -7,6 +7,7 @@ import type { Actor } from "@/modules/platform/context";
 import { recordAudit } from "@/modules/platform/audit/service";
 import { getUsersBasic } from "@/modules/platform/users/service";
 import { opsGuard, visibleProjectIds, MANAGEMENT_PERMS } from "./access";
+import { invalidateTranslations, planDraftTranslations, planTaskKey, TRANSLATION_LANGUAGES } from "./translations";
 
 export const ACK_STATEMENT = "I have read and understood this daily work plan.";
 
@@ -24,7 +25,11 @@ export const planInput = z.object({
   assigneeIds: z.array(z.string()).max(200).default([]),
   documentIds: z.array(z.string()).max(100).default([]),
   tasks: z.array(taskInput).max(100).default([]),
+  /** Language the manager wrote the plan in (translations are entered separately). */
+  contentLanguage: z.string().optional().transform((l) => (l && TRANSLATION_LANGUAGES.includes(l) ? l : undefined)),
 });
+
+export type PlanTranslations = Record<string, { notes?: string; tasks: Record<number, { description?: string; workArea?: string; expectedOutcome?: string }> }>;
 
 export interface PlanSnapshot {
   projectId: string;
@@ -37,6 +42,10 @@ export interface PlanSnapshot {
   assignees: Array<{ id: string; name: string }>;
   tasks: Array<{ description: string; workArea: string | null; priority: string; expectedOutcome: string | null; assignees: string[] }>;
   documents: Array<{ id: string; title: string; category: string }>;
+  /** Added with the employee portal; absent in older snapshots (treated as English, no translations). */
+  contentLanguage?: string;
+  translations?: PlanTranslations;
+  responsibleManager?: { id: string; name: string };
 }
 
 export async function createPlan(actor: Actor, projectId: string, planDate: string, input: z.input<typeof planInput> = {}) {
@@ -44,7 +53,7 @@ export async function createPlan(actor: Actor, projectId: string, planDate: stri
   const date = parseDateOnly(planDate);
   const data = planInput.parse(input);
   return db.$transaction(async (tx) => {
-    const plan = await tx.opsDailyPlan.create({ data: { projectId, siteId: data.siteId, planDate: date, notes: data.notes, createdById: actor.userId! } });
+    const plan = await tx.opsDailyPlan.create({ data: { projectId, siteId: data.siteId, planDate: date, notes: data.notes, contentLanguage: data.contentLanguage ?? "en", createdById: actor.userId! } });
     await writePlanContent(tx, plan.id, projectId, data);
     await recordAudit(tx, actor, { module: "ops", action: "plan.create", entityType: "OpsDailyPlan", entityId: plan.id, after: { projectId, planDate, ...data }, result: "SUCCESS" });
     return plan;
@@ -78,9 +87,25 @@ export async function updatePlan(actor: Actor, planId: string, expectedVersion: 
   await opsGuard(actor, "ops.plans.manage", "plan.update", plan.projectId);
   if (plan.status === "CANCELLED") throw rule("A cancelled plan cannot be edited.");
   const data = planInput.parse(input);
+  const oldTasks = await db.opsPlanTask.findMany({ where: { planId }, orderBy: { sortOrder: "asc" } });
   return db.$transaction(async (tx) => {
-    const r = await tx.opsDailyPlan.updateMany({ where: { id: planId, version: expectedVersion }, data: { siteId: data.siteId, notes: data.notes, hasUnpublishedChanges: true, version: { increment: 1 } } });
+    const r = await tx.opsDailyPlan.updateMany({ where: { id: planId, version: expectedVersion }, data: { siteId: data.siteId, notes: data.notes, contentLanguage: data.contentLanguage, hasUnpublishedChanges: true, version: { increment: 1 } } });
     if (r.count === 0) throw conflict("This plan was changed by someone else. Reload and try again.");
+    // A translation must always match its original: drop translations whose original text changed.
+    if (data.contentLanguage && data.contentLanguage !== plan.contentLanguage) {
+      await invalidateTranslations(tx, "PLAN", planId);
+      await invalidateTranslations(tx, "PLAN_TASK", { startsWith: `${planId}:` });
+    } else {
+      if ((plan.notes ?? null) !== data.notes) await invalidateTranslations(tx, "PLAN", planId, "notes");
+      const n = Math.max(oldTasks.length, data.tasks.length);
+      for (let i = 0; i < n; i++) {
+        const o = oldTasks[i];
+        const t = data.tasks[i];
+        for (const f of ["description", "workArea", "expectedOutcome"] as const) {
+          if (!o || !t || (o[f] ?? null) !== (t[f] ?? null)) await invalidateTranslations(tx, "PLAN_TASK", planTaskKey(planId, i), f);
+        }
+      }
+    }
     await writePlanContent(tx, planId, plan.projectId, data);
     await recordAudit(tx, actor, { module: "ops", action: "plan.update", entityType: "OpsDailyPlan", entityId: planId, after: data, result: "SUCCESS" });
   });
@@ -102,6 +127,12 @@ export async function publishPlan(actor: Actor, planId: string, changeNote?: str
   const site = plan.siteId ? await db.opsSite.findUnique({ where: { id: plan.siteId } }) : null;
   const docs = plan.documents.length ? await db.opsDocument.findMany({ where: { id: { in: plan.documents.map((d) => d.opsDocumentId) } } }) : [];
   const nameOf = (id: string) => users.find((u) => u.id === id)?.name ?? "Unknown";
+  const draftTr = await planDraftTranslations(planId);
+  const translations: PlanTranslations = {};
+  for (const [lang, tr] of Object.entries(draftTr)) {
+    if (lang === plan.contentLanguage) continue;
+    if (tr.notes || Object.keys(tr.tasks).length) translations[lang] = { ...(tr.notes ? { notes: tr.notes } : {}), tasks: tr.tasks };
+  }
   const snapshot: PlanSnapshot = {
     projectId: plan.projectId,
     projectName: plan.project.name,
@@ -113,6 +144,9 @@ export async function publishPlan(actor: Actor, planId: string, changeNote?: str
     assignees: plan.assignees.map((a) => ({ id: a.userId, name: nameOf(a.userId) })),
     tasks: plan.tasks.map((t) => ({ description: t.description, workArea: t.workArea, priority: t.priority, expectedOutcome: t.expectedOutcome, assignees: t.assigneeIds.map(nameOf) })),
     documents: docs.map((d) => ({ id: d.id, title: d.title, category: d.category })),
+    contentLanguage: plan.contentLanguage,
+    translations,
+    responsibleManager: { id: actor.userId!, name: actor.name },
   };
   return db.$transaction(async (tx) => {
     const version = plan.publishedVersion + 1;
@@ -235,7 +269,12 @@ export async function getMyPlan(actor: Actor, planId: string) {
   const docs = snap.documents.length
     ? await db.opsDocument.findMany({ where: { id: { in: snap.documents.map((d) => d.id) }, projectId: plan.projectId }, include: { revisions: { orderBy: { revision: "desc" }, take: 1 } } })
     : [];
+  // An open clarification request for THIS version (it is not an acknowledgement).
+  const question = await db.opsMessageThread.findFirst({ where: { employeeId: actor.userId!, planId, planVersion: plan.publishedVersion }, orderBy: { createdAt: "desc" }, select: { id: true, status: true } });
+  const publisher = snap.responsibleManager ?? (await getUsersBasic([v.publishedById]).then(([u]) => (u ? { id: u.id, name: u.name } : null)));
   return {
+    question,
+    responsibleManager: publisher,
     id: plan.id,
     projectId: plan.projectId,
     version: plan.publishedVersion,
@@ -244,6 +283,6 @@ export async function getMyPlan(actor: Actor, planId: string) {
     publishedAt: v.publishedAt,
     acknowledgedAt: ack?.acknowledgedAt ?? null,
     previouslyAcked,
-    documents: docs.map((d) => ({ id: d.id, title: d.title, category: d.category, fileId: d.revisions[0]?.fileId ?? null, label: d.revisions[0]?.label ?? null })),
+    documents: docs.map((d) => ({ id: d.id, title: d.title, category: d.category, fileId: d.revisions[0]?.fileId ?? null, label: d.revisions[0]?.label ?? null, revision: d.revisions[0]?.revision ?? null })),
   };
 }

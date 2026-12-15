@@ -1,192 +1,51 @@
 /**
- * Manually maintained translations for the field employee interface.
- * No machine translation is used. Add a language by adding a dictionary with the same keys.
+ * Employee portal localization. Texts live in manually maintained JSON files under ./locales
+ * (no machine or AI translation). To add a language:
+ *   1. copy locales/en.json to locales/<code>.json and translate every value;
+ *   2. add the file to DICTS and an entry to PORTAL_LANGUAGES below.
+ * A key missing from a language falls back to English (tests check en and ar are complete).
  */
+import en from "./locales/en.json";
+import ar from "./locales/ar.json";
+
 export type FieldLang = "en" | "ar";
+export type FieldDict = typeof en;
 
-const en = {
-  dir: "ltr",
-  todaysWork: "Today's work",
-  noWorkToday: "You have no project assigned for today.",
-  noWorkHint: "If this is wrong, call your manager.",
-  site: "Site",
-  siteInstructions: "Site instructions",
-  manager: "Manager",
-  call: "Call",
-  todaysPlan: "Today's plan",
-  noPlan: "No plan published for today yet.",
-  readPlan: "Read today's plan",
-  acknowledged: "Acknowledged",
-  notAcknowledged: "Please read and confirm",
-  ackButton: "I have read and understood this daily work plan.",
-  ackDone: "You confirmed this plan",
-  planRevised: "This plan was changed. Please read it again and confirm.",
-  version: "Version",
-  uploadPhotos: "Upload photos",
-  submitReport: "Submit daily report",
-  reportDone: "Report sent",
-  drawings: "Drawings",
-  paintColours: "Paint colours",
-  myScore: "My score",
-  points: "points",
-  myReports: "My reports",
-  back: "Back",
-  tasks: "Tasks",
-  crew: "Crew",
-  notes: "Notes",
-  documents: "Documents",
-  area: "Area",
-  expected: "Expected",
-  priority: { HIGH: "High", MEDIUM: "Medium", LOW: "Low" } as Record<string, string>,
-  // report form
-  reportTitle: "Daily report",
-  project: "Project",
-  date: "Date",
-  language: "Language of this report",
-  workCompleted: "Work completed",
-  workCompletedHint: "What did you finish today?",
-  workRemaining: "Work remaining",
-  problems: "Problems",
-  problemsHint: "Anything blocking the work, damage, missing material, safety issues",
-  extraNotes: "Notes",
-  addPhotos: "Add photos",
-  takePhoto: "Take photo",
-  chooseFromPhone: "Choose from phone",
-  savedOnDevice: "Saved on this phone — NOT sent yet",
-  sendReport: "Send report",
-  sending: "Sending…",
-  sentConfirmed: "Report received by the office",
-  offline: "No internet connection. Your report is saved on this phone and is NOT sent. It will be sent when you press Send again with internet.",
-  waitingToSend: "Waiting to send",
-  failedToSend: "Not sent",
-  tryAgain: "Try again",
-  photosWaiting: "photos waiting to upload",
-  photoUploaded: "Uploaded",
-  photoPending: "Waiting",
-  photoFailed: "Failed",
-  photoUploading: "Uploading…",
-  uploadNow: "Upload now",
-  removeFromPhone: "Remove",
-  caption: "Caption (optional)",
-  clearDraft: "Clear draft",
-  required: "Required",
-  noDrawings: "No drawings for this project.",
-  noPaint: "No paint schedule for this project.",
-  open: "Open",
-  location: "Location",
-  product: "Product",
-  colour: "Colour",
-  code: "Code",
-  finish: "Finish",
-  coats: "Coats",
-  scoreHistory: "History",
-  reason: "Reason",
-  by: "by",
-  submittedAt: "Sent",
-  edit: "Edit",
-  originalKept: "Your original report is kept. Changes are saved as a new version.",
-  editReason: "Why are you changing it?",
-  saveChanges: "Save changes",
-  pendingQueue: "On this phone, not sent",
-  sendAll: "Send now",
-} as const;
+export const PORTAL_LANGUAGES: Array<{ code: FieldLang; name: string; dir: "ltr" | "rtl" }> = [
+  { code: "en", name: "English", dir: "ltr" },
+  { code: "ar", name: "العربية", dir: "rtl" },
+];
 
-type Dict = { [K in keyof typeof en]: (typeof en)[K] extends string ? string : (typeof en)[K] };
+const DICTS: Record<FieldLang, Partial<FieldDict>> = { en, ar };
 
-const ar: Dict = {
-  dir: "rtl",
-  todaysWork: "عمل اليوم",
-  noWorkToday: "لا يوجد مشروع مخصص لك اليوم.",
-  noWorkHint: "إذا كان هذا خطأ، اتصل بمديرك.",
-  site: "الموقع",
-  siteInstructions: "تعليمات الموقع",
-  manager: "المدير",
-  call: "اتصال",
-  todaysPlan: "خطة اليوم",
-  noPlan: "لم يتم نشر خطة لليوم بعد.",
-  readPlan: "اقرأ خطة اليوم",
-  acknowledged: "تم التأكيد",
-  notAcknowledged: "يرجى القراءة والتأكيد",
-  ackButton: "لقد قرأت وفهمت خطة العمل اليومية هذه.",
-  ackDone: "لقد أكدت هذه الخطة",
-  planRevised: "تم تعديل هذه الخطة. يرجى قراءتها مرة أخرى والتأكيد.",
-  version: "النسخة",
-  uploadPhotos: "رفع الصور",
-  submitReport: "إرسال التقرير اليومي",
-  reportDone: "تم إرسال التقرير",
-  drawings: "المخططات",
-  paintColours: "ألوان الدهان",
-  myScore: "نقاطي",
-  points: "نقطة",
-  myReports: "تقاريري",
-  back: "رجوع",
-  tasks: "المهام",
-  crew: "الفريق",
-  notes: "ملاحظات",
-  documents: "المستندات",
-  area: "المنطقة",
-  expected: "المتوقع",
-  priority: { HIGH: "عالية", MEDIUM: "متوسطة", LOW: "منخفضة" },
-  reportTitle: "التقرير اليومي",
-  project: "المشروع",
-  date: "التاريخ",
-  language: "لغة هذا التقرير",
-  workCompleted: "العمل المنجز",
-  workCompletedHint: "ماذا أنجزت اليوم؟",
-  workRemaining: "العمل المتبقي",
-  problems: "المشاكل",
-  problemsHint: "أي شيء يعيق العمل، أضرار، نقص مواد، مشاكل سلامة",
-  extraNotes: "ملاحظات",
-  addPhotos: "إضافة صور",
-  takePhoto: "التقاط صورة",
-  chooseFromPhone: "اختيار من الهاتف",
-  savedOnDevice: "محفوظ على هذا الهاتف — لم يُرسل بعد",
-  sendReport: "إرسال التقرير",
-  sending: "جارٍ الإرسال…",
-  sentConfirmed: "استلم المكتب التقرير",
-  offline: "لا يوجد اتصال بالإنترنت. تقريرك محفوظ على هذا الهاتف ولم يُرسل. سيتم إرساله عندما تضغط إرسال مرة أخرى مع وجود الإنترنت.",
-  waitingToSend: "بانتظار الإرسال",
-  failedToSend: "لم يُرسل",
-  tryAgain: "حاول مرة أخرى",
-  photosWaiting: "صور بانتظار الرفع",
-  photoUploaded: "تم الرفع",
-  photoPending: "بالانتظار",
-  photoFailed: "فشل",
-  photoUploading: "جارٍ الرفع…",
-  uploadNow: "ارفع الآن",
-  removeFromPhone: "حذف",
-  caption: "وصف (اختياري)",
-  clearDraft: "مسح المسودة",
-  required: "مطلوب",
-  noDrawings: "لا توجد مخططات لهذا المشروع.",
-  noPaint: "لا يوجد جدول دهان لهذا المشروع.",
-  open: "فتح",
-  location: "المكان",
-  product: "المنتج",
-  colour: "اللون",
-  code: "الرمز",
-  finish: "اللمعة",
-  coats: "الطبقات",
-  scoreHistory: "السجل",
-  reason: "السبب",
-  by: "بواسطة",
-  submittedAt: "أُرسل",
-  edit: "تعديل",
-  originalKept: "يتم الاحتفاظ بتقريرك الأصلي. التغييرات تُحفظ كنسخة جديدة.",
-  editReason: "لماذا تقوم بالتعديل؟",
-  saveChanges: "حفظ التغييرات",
-  pendingQueue: "على هذا الهاتف، لم يُرسل",
-  sendAll: "أرسل الآن",
-};
-
-const DICTS: Record<FieldLang, Dict> = { en: en as unknown as Dict, ar };
-
-export function fieldDict(lang: string | null | undefined): Dict {
-  return DICTS[(lang === "ar" ? "ar" : "en") as FieldLang];
+function merge<T extends Record<string, unknown>>(base: T, over: Partial<T>): T {
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(over)) {
+    out[k] = v && typeof v === "object" && !Array.isArray(v) ? merge(base[k] as Record<string, unknown>, v as Record<string, unknown>) : v;
+  }
+  return out as T;
 }
 
-export type FieldDict = Dict;
+export function portalLang(lang: string | null | undefined): FieldLang {
+  return PORTAL_LANGUAGES.some((l) => l.code === lang) ? (lang as FieldLang) : "en";
+}
 
+export function fieldDict(lang: string | null | undefined): FieldDict {
+  const code = portalLang(lang);
+  return code === "en" ? en : merge(en, DICTS[code]);
+}
+
+/** Fill {placeholders} in a translated template. */
+export function fmt(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
+}
+
+/** Localized message for an action error code (server messages are English-only). */
+export function errorText(t: FieldDict, code?: string): string {
+  return (t.errors as Record<string, string>)[code ?? ""] ?? t.errors.GENERIC;
+}
+
+/** Languages an employee may write a report in (the report is stored in the language chosen). */
 export const REPORT_LANGUAGES: Array<[string, string]> = [
   ["en", "English"],
   ["ar", "العربية"],
@@ -195,3 +54,7 @@ export const REPORT_LANGUAGES: Array<[string, string]> = [
   ["pt", "Português"],
   ["other", "Other"],
 ];
+
+export function languageName(code: string): string {
+  return REPORT_LANGUAGES.find(([c]) => c === code)?.[1] ?? code;
+}

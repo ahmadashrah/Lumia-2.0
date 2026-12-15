@@ -2,6 +2,7 @@ import "server-only";
 import type { Actor } from "@/modules/platform/context";
 import { can, canAny, isCeo } from "@/modules/platform/permissions/check";
 import { getSwitchStates } from "@/modules/platform/switches/service";
+import { staffUnreadCount } from "@/modules/ops/messages";
 import type { ModuleTone } from "@/components/ui";
 
 export interface NavItem {
@@ -23,7 +24,7 @@ export const IMPLEMENTED_ROUTES = new Set<string>([
   "/crm", "/crm/companies", "/crm/contacts", "/crm/duplicates", "/search",
   "/tender", "/tender/list", "/tender/calendar", "/tender/reminders", "/tender/awards",
   "/finance", "/finance/projects", "/finance/purchase-orders", "/finance/expenses", "/finance/invoices", "/finance/periods", "/finance/settings",
-  "/dashboard", "/ops/client-reports",
+  "/dashboard", "/ops/client-reports", "/ops/messages", "/ops/announcements", "/ops/portal-contacts",
   "/admin/users", "/admin/switches", "/admin/automations", "/admin/providers", "/admin/jobs", "/admin/audit", "/account",
 ]);
 
@@ -42,7 +43,12 @@ export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: 
   const main: NavItem[] = [];
   if (isCeo(actor) || can(actor, "platform.dashboard.read")) main.push({ href: "/dashboard", label: "Command Centre", icon: "gauge", tone: "platform" });
   if (can(actor, "ops.field.use") && !isCeo(actor)) main.push({ href: "/field", label: "My Work Today", icon: "hardhat", tone: "ops", disabled: !sw["module.ops"] });
-  if (canAny(actor, ["ops.projects.manage", "ops.projects.read_all", "ops.plans.manage", "ops.reports.read", "ops.schedule.manage", "ops.scores.manage", "ops.client_reports.prepare"]))
+  const opsStaff = canAny(actor, ["ops.projects.manage", "ops.projects.read_all", "ops.plans.manage", "ops.reports.read", "ops.schedule.manage", "ops.scores.manage", "ops.client_reports.prepare"]);
+  if (opsStaff || can(actor, "ops.messages.manage") || can(actor, "ops.announcements.manage")) {
+    const unread = sw["module.ops"] ? await staffUnreadCount(actor) : 0;
+    const portal: Array<{ href: string; label: string }> = [{ href: "/ops/messages", label: unread > 0 ? `Employee messages (${unread})` : "Employee messages" }];
+    if (isCeo(actor) || can(actor, "ops.announcements.manage")) portal.push({ href: "/ops/announcements", label: "Portal announcements" });
+    if (isCeo(actor)) portal.push({ href: "/ops/portal-contacts", label: "Portal contacts" });
     main.push({
       href: "/ops",
       label: "Operations",
@@ -56,8 +62,10 @@ export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: 
         { href: "/ops/reports", label: "Employee reports" },
         { href: "/ops/client-reports", label: "Client reports" },
         { href: "/ops/scores", label: "Scoreboard" },
-      ],
+        ...portal,
+      ].filter((c) => opsStaff || c.href.startsWith("/ops/messages") || c.href === "/ops/announcements"),
     });
+  }
   if (can(actor, "crm.read"))
     main.push({ href: "/crm", label: "CRM", icon: "users", tone: "crm", disabled: !sw["module.crm"], children: [{ href: "/crm/companies", label: "Companies" }, { href: "/crm/contacts", label: "Contacts" }, { href: "/crm/duplicates", label: "Duplicates" }] });
   if (can(actor, "tender.read"))

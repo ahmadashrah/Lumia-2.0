@@ -18,6 +18,8 @@ export interface DraftReport {
   workCompleted: string;
   workRemaining: string;
   problems: string;
+  /** Added with the employee portal; absent on drafts saved by older versions. */
+  materialsNeeded?: string;
   notes: string;
   savedAt: number;
 }
@@ -26,6 +28,7 @@ export interface QueuedReport extends Omit<DraftReport, "savedAt"> {
   clientSubmissionId: string;
   userId: string;
   status: "waiting" | "sending" | "failed";
+  /** Error code (e.g. "offline", "FORBIDDEN", "UNAUTHENTICATED"), translated on screen. */
   error?: string;
   queuedAt: number;
 }
@@ -82,7 +85,8 @@ export const store = {
   deletePhoto: (id: string) => tx("photos", "readwrite", (s) => void s.delete(id)),
 };
 
-export async function uploadPendingPhoto(p: PendingPhoto): Promise<PendingPhoto> {
+/** Upload one queued photo, reporting progress (0–100). Error values are codes, translated on screen. */
+export async function uploadPendingPhoto(p: PendingPhoto, onProgress?: (pct: number) => void): Promise<PendingPhoto> {
   const fd = new FormData();
   fd.set("file", p.blob, p.filename);
   fd.set("projectId", p.projectId);
@@ -90,12 +94,23 @@ export async function uploadPendingPhoto(p: PendingPhoto): Promise<PendingPhoto>
   if (p.reportId) fd.set("reportId", p.reportId);
   if (p.caption) fd.set("caption", p.caption);
   fd.set("clientUploadId", p.clientUploadId);
-  try {
-    const res = await fetch("/api/ops/photos", { method: "POST", body: fd, credentials: "same-origin" });
-    const json = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
-    if (!res.ok || !json.ok) return { ...p, status: "failed", error: json.error ?? `HTTP ${res.status}` };
-    return { ...p, status: "uploaded", error: undefined };
-  } catch {
-    return { ...p, status: "failed", error: "No connection" };
-  }
+  if (typeof navigator !== "undefined" && !navigator.onLine) return { ...p, status: "waiting", error: "offline" };
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/ops/photos");
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
+    xhr.onerror = () => resolve({ ...p, status: "waiting", error: "offline" });
+    xhr.onload = () => {
+      let json: { ok?: boolean; code?: string } = {};
+      try {
+        json = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON response */
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && json.ok) resolve({ ...p, status: "uploaded", error: undefined });
+      else resolve({ ...p, status: "failed", error: json.code ?? (xhr.status === 401 ? "UNAUTHENTICATED" : xhr.status === 429 ? "RATE_LIMITED" : "GENERIC") });
+    };
+    xhr.send(fd);
+  });
 }

@@ -67,7 +67,7 @@ const variantCls: Record<Variant, string> = {
   secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-800",
   ghost: "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-800",
   danger: "bg-red-600 text-white hover:bg-red-700",
-  success: "bg-emerald-600 text-white hover:bg-emerald-700",
+  success: "bg-emerald-700 text-white hover:bg-emerald-800",
 };
 export function buttonClass(variant: Variant = "primary", size: "sm" | "md" | "lg" = "md") {
   return clsx(

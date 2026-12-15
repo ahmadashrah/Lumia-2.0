@@ -64,6 +64,10 @@ npm test
 `npm run typecheck`, `npm run lint`, `npm run build`. Tests run against `lumia_test` (from `.env.test`) and never touch the development database; the backup test restores into a temporary database it creates and drops.
 
 Browser smoke tests (Playwright, against a running server and the local dev database) live in `e2e/`: each `fixture-*.ts` creates clearly-labelled sample data, and each `smoke-*.mjs` documents its arguments in its header.
+The employee portal has its own smoke test (`e2e/smoke-portal.mjs`: English and Arabic on a phone, including offline sending) and an accessibility check (`e2e/a11y-portal.mjs`, which needs a copy of `axe-core` passed as an argument).
+
+## Employee portal
+Field employees sign in at the same address and land in the portal (`/field`). It is mobile-first, in English or Arabic (chosen at first sign-in, changeable in Profile). Managers answer employee messages in Operations → Employee messages. The CEO grants `ops.messages.manage` and `ops.announcements.manage` and approves company contacts in Operations → Portal contacts. Staff choose whether field employees see their phone number in My account (off by default). To add a portal language, see `src/i18n/field.ts`.
 
 ## Configuration reference
 | Variable | Purpose |

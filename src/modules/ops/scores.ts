@@ -56,8 +56,22 @@ export async function scoreHistory(actor: Actor, userId: string) {
   const entries = await db.opsScoreEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
   const people = await getUsersBasic([...new Set(entries.map((e) => e.responsibleUserId))]);
   const reversed = new Set(entries.filter((e) => e.reversesEntryId).map((e) => e.reversesEntryId));
+  const projectIds = [...new Set(entries.map((e) => e.projectId).filter((x): x is string => Boolean(x)))];
+  const [projects, questions] = await Promise.all([
+    projectIds.length ? db.opsProject.findMany({ where: { id: { in: projectIds } }, select: { id: true, name: true } }) : [],
+    // Only the employee's own clarification requests (the thread belongs to them).
+    db.opsMessageThread.findMany({ where: { employeeId: userId, category: "SCORE_CLARIFICATION", scoreEntryId: { in: entries.map((e) => e.id) } }, select: { id: true, scoreEntryId: true, status: true } }),
+  ]);
   return {
     total: entries.reduce((s, e) => s + e.points, 0),
-    entries: entries.map((e) => ({ ...e, responsibleName: people.find((p) => p.id === e.responsibleUserId)?.name ?? "Unknown", reversed: reversed.has(e.id) })),
+    earned: entries.filter((e) => e.points > 0).reduce((s, e) => s + e.points, 0),
+    deducted: entries.filter((e) => e.points < 0).reduce((s, e) => s + e.points, 0),
+    entries: entries.map((e) => ({
+      ...e,
+      responsibleName: people.find((p) => p.id === e.responsibleUserId)?.name ?? "Unknown",
+      projectName: projects.find((p) => p.id === e.projectId)?.name ?? null,
+      reversed: reversed.has(e.id),
+      question: questions.find((q) => q.scoreEntryId === e.id) ?? null,
+    })),
   };
 }
