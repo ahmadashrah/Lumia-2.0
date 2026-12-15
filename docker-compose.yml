@@ -1,0 +1,59 @@
+# Quick local trial: `docker compose up -d --build`, then open http://localhost:3000
+# Data (database, files, generated keys) is kept in Docker volumes between restarts.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: lumia
+      POSTGRES_PASSWORD: lumia-local-only
+      POSTGRES_DB: lumia
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lumia -d lumia"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build: .
+    image: lumia-local
+    command: ["web"]
+    environment: &app-env
+      DATABASE_URL: postgresql://lumia:lumia-local-only@db:5432/lumia?schema=public
+      APP_URL: http://localhost:3000
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: /data/storage
+      MALWARE_SCANNER: none
+      LUMIA_FORCE_SANDBOX_PROVIDERS: "true"
+      LUMIA_CEO_EMAIL: ${LUMIA_CEO_EMAIL:-ceo@lumia.local}
+      LUMIA_CEO_NAME: ${LUMIA_CEO_NAME:-CEO}
+    volumes:
+      - app-data:/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      start_period: 60s
+      retries: 30
+    restart: unless-stopped
+
+  worker:
+    build: .
+    image: lumia-local
+    command: ["worker"]
+    environment: *app-env
+    volumes:
+      - app-data:/data
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  app-data:

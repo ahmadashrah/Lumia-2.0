@@ -3,6 +3,19 @@
 Internal construction management platform: **Operations (A)**, **CRM (B)**, **Tender & Estimating (C)**, **Finance (D)**, plus the CEO Command Centre.
 Development rules: [CLAUDE.md](CLAUDE.md) · status: [PROGRESS.md](PROGRESS.md) · architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Quick trial with Docker (local computer)
+For trying LUMIA on one computer. It is not a production deployment (no HTTPS, sandbox providers only).
+1. Install and open Docker Desktop.
+2. In this folder run `docker compose up -d --build`. The first build takes several minutes.
+3. Read the one-time CEO password with `docker compose exec web cat /data/first-login.txt`.
+4. Open http://localhost:3000 in Chrome or Edge.
+   - Sign in as `ceo@lumia.local` (to use another email, set `LUMIA_CEO_EMAIL` before the first start).
+   - Set up an authenticator app.
+   - Choose a new password.
+5. Stop it with `docker compose down`; data is kept. `docker compose down -v` deletes all trial data and keys.
+
+The app is reachable from this computer only (bound to 127.0.0.1). The encryption keys are generated on first start and stored in the `app-data` volume; email, SMS and AI stay in sandbox mode.
+
 ## Requirements
 - Node.js ≥ 20.18 (tested on 22), npm
 - PostgreSQL 16
