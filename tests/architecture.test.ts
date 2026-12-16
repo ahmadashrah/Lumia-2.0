@@ -6,7 +6,7 @@ import path from "node:path";
  * Architecture fitness test: enforces data ownership.
  * Code under src/modules/<module>/ may only use Prisma delegates for tables carrying that module's prefix.
  */
-const OWNERSHIP: Record<string, string> = { platform: "plat_", ops: "ops_", crm: "crm_", tender: "tdr_", finance: "fin_", integration: "plat_", dashboard: "__none__" };
+const OWNERSHIP: Record<string, string> = { platform: "plat_", ops: "ops_", crm: "crm_", tender: "tdr_", finance: "fin_", safety: "sfy_", integration: "plat_", dashboard: "__none__" };
 
 function models(): Map<string, string> {
   const schema = readFileSync("prisma/schema.prisma", "utf8");
@@ -31,7 +31,7 @@ function walk(dir: string): string[] {
 describe("architecture: module data ownership", () => {
   const delegates = models();
   it("every model declares an ownership prefix", () => {
-    for (const [, table] of delegates) expect(table).toMatch(/^(plat|ops|crm|tdr|fin)_/);
+    for (const [, table] of delegates) expect(table).toMatch(/^(plat|ops|crm|tdr|fin|sfy)_/);
   });
 
   for (const mod of Object.keys(OWNERSHIP)) {

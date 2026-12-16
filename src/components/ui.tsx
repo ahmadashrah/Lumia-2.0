@@ -2,13 +2,14 @@ import Link from "next/link";
 import clsx from "clsx";
 import type { ReactNode } from "react";
 
-export type ModuleTone = "ops" | "crm" | "tender" | "finance" | "platform";
+export type ModuleTone = "ops" | "crm" | "tender" | "finance" | "safety" | "platform";
 
 export const toneText: Record<ModuleTone, string> = {
   ops: "text-ops",
   crm: "text-crm",
   tender: "text-tender",
   finance: "text-finance",
+  safety: "text-safety dark:text-amber-400",
   platform: "text-navy-900 dark:text-slate-100",
 };
 export const toneBg: Record<ModuleTone, string> = {
@@ -16,6 +17,7 @@ export const toneBg: Record<ModuleTone, string> = {
   crm: "bg-crm",
   tender: "bg-tender",
   finance: "bg-finance",
+  safety: "bg-safety",
   platform: "bg-navy-900",
 };
 export const toneSoft: Record<ModuleTone, string> = {
@@ -23,6 +25,7 @@ export const toneSoft: Record<ModuleTone, string> = {
   crm: "bg-crm-soft text-crm dark:bg-crm/15",
   tender: "bg-tender-soft text-tender dark:bg-tender/15",
   finance: "bg-finance-soft text-finance dark:bg-finance/15",
+  safety: "bg-safety-soft text-safety dark:bg-amber-500/15 dark:text-amber-300",
   platform: "bg-platform-soft text-navy-900 dark:bg-navy-800 dark:text-slate-200",
 };
 

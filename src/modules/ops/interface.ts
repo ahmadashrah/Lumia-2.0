@@ -104,3 +104,56 @@ export async function getDashboardSummary(today: Date) {
   if (!(await _dashSwitchOn("integration.dashboard.summaries"))) return { available: false as const, reason: "Command Centre summaries are switched off." };
   return { available: true as const, data: await opsDashboardSummary(today) };
 }
+
+// ── Safety Hub (integration.safety.ops_projects): project references and assigned people only. ──
+
+export interface SafetyProjectRef {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  companyProjectId: string | null;
+  companyReference: string | null;
+  clientCompanyId: string | null;
+}
+
+/** OPS projects the actor can see (their own scope rules), for the Safety Hub. */
+export async function projectsForSafety(actor: Actor): Promise<SafetyProjectRef[]> {
+  await assertIntegrationEnabled("integration.safety.ops_projects");
+  const ids = await visibleProjectIds(actor);
+  const rows = await db.opsProject.findMany({ where: { ...(ids === "all" ? {} : { id: { in: ids } }), status: { not: "CANCELLED" } }, orderBy: { name: "asc" }, take: 500 });
+  return rows.map((p) => ({ id: p.id, code: p.code, name: p.name, status: p.status, companyProjectId: p.companyProjectId, companyReference: p.companyReference, clientCompanyId: p.clientCompanyId }));
+}
+
+/** One project if the actor may see it, else null (out of scope reads as not found). */
+export async function projectForSafety(actor: Actor, projectId: string): Promise<SafetyProjectRef | null> {
+  await assertIntegrationEnabled("integration.safety.ops_projects");
+  const p = await db.opsProject.findUnique({ where: { id: projectId } });
+  if (!p || !(await hasProjectAccess(actor, projectId))) return null;
+  return { id: p.id, code: p.code, name: p.name, status: p.status, companyProjectId: p.companyProjectId, companyReference: p.companyReference, clientCompanyId: p.clientCompanyId };
+}
+
+/** Basic labels for stored project ids (no scope check: labels only, used where the caller already holds the record). */
+export async function projectLabelsForSafety(ids: string[]): Promise<Map<string, { code: string; name: string }>> {
+  if (!ids.length || !(await isSwitchOn("integration.safety.ops_projects"))) return new Map();
+  const rows = await db.opsProject.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, code: true, name: true } });
+  return new Map(rows.map((r) => [r.id, { code: r.code, name: r.name }]));
+}
+
+/** People currently on a project (members and active assignments): user ids only. */
+export async function projectPeopleForSafety(projectId: string): Promise<string[]> {
+  await assertIntegrationEnabled("integration.safety.ops_projects");
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const [members, assignments] = await Promise.all([
+    db.opsProjectMember.findMany({ where: { projectId, removedAt: null }, select: { userId: true } }),
+    db.opsAssignment.findMany({ where: { projectId, cancelledAt: null, endDate: { gte: today } }, select: { userId: true } }),
+  ]);
+  return [...new Set([...members.map((m) => m.userId), ...assignments.map((a) => a.userId)])];
+}
+
+/** CRM contact ids linked to the project as PM / superintendent (for safety package recipients). */
+export async function projectContactIdsForSafety(projectId: string): Promise<{ crmContactId: string; role: string }[]> {
+  await assertIntegrationEnabled("integration.safety.ops_projects");
+  const rows = await db.opsProjectContact.findMany({ where: { projectId, removedAt: null }, select: { crmContactId: true, role: true } });
+  return rows.map((r) => ({ crmContactId: r.crmContactId, role: r.role }));
+}

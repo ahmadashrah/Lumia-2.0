@@ -213,7 +213,7 @@ describe("Phase 7 — client daily reports and the restricted AI writer", () => 
   });
 });
 
-describe("architecture: AI is confined to the OPS client-report writer", () => {
+describe("architecture: AI is confined to the authorized features", () => {
   function walk(dir: string): string[] {
     return readdirSync(dir).flatMap((f) => {
       const p = path.join(dir, f);
@@ -223,10 +223,12 @@ describe("architecture: AI is confined to the OPS client-report writer", () => {
   it("only the authorized AI providers import the AI SDK, and each is called only from its authorized OPS feature", () => {
     const files = walk("src");
     const norm = (f: string) => f.replace(/\\/g, "/");
+    const callers = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, "utf8"))).map(norm).sort();
     const sdk = files.filter((f) => /@anthropic-ai\/sdk/.test(readFileSync(f, "utf8"))).map(norm).sort();
     // ai.ts: client-report writer. ai-materials.ts: paint-schedule extraction and drawdown email wording (Materials & Submittals amendment).
-    expect(sdk).toEqual(["src/modules/platform/providers/ai-materials.ts", "src/modules/platform/providers/ai.ts"]);
-    const callers = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, "utf8"))).map(norm).sort();
+    // ai-safety.ts: the AI Safety Assistant (Safety Hub amendment), OFF by default.
+    expect(sdk).toEqual(["src/modules/platform/providers/ai-materials.ts", "src/modules/platform/providers/ai-safety.ts", "src/modules/platform/providers/ai.ts"]);
+    expect(callers(/runSafetyAssistant/)).toEqual(["src/modules/platform/providers/ai-safety.ts", "src/modules/safety/assistant.ts"]);
     expect(callers(/runPaintScheduleExtraction/)).toEqual(["src/modules/ops/extraction.ts", "src/modules/platform/providers/ai-materials.ts"]);
     expect(callers(/runDrawdownEmailWriter/)).toEqual(["src/modules/ops/drawdowns.ts", "src/modules/platform/providers/ai-materials.ts"]);
     const writers = files.filter((f) => /runClientReportWriter/.test(readFileSync(f, "utf8"))).map((f) => f.replace(/\\/g, "/")).sort();

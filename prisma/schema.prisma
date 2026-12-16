@@ -2532,3 +2532,554 @@ model OpsDrawdownAiRun {
 
   @@map("ops_drawdown_ai_run")
 }
+
+// ───────────────────────── Safety Hub (module "safety", tables sfy_) ─────────────────────────
+// OPS projects, CRM contacts and tender documents are referenced by id only and read through their interfaces.
+
+model SfyCategory {
+  id          String        @id @default(cuid())
+  name        String
+  normalized  String        @unique
+  description String?
+  archivedAt  DateTime?
+  createdById String
+  createdAt   DateTime      @default(now())
+  documents   SfyDocument[]
+
+  @@map("sfy_category")
+}
+
+enum SfyAudience {
+  ALL_STAFF
+  MANAGEMENT
+}
+
+model SfyDocument {
+  id            String                @id @default(cuid())
+  title         String
+  categoryId    String
+  category      SfyCategory           @relation(fields: [categoryId], references: [id])
+  description   String?
+  /// ALL_STAFF: employees may read the current approved revision. MANAGEMENT: safety staff only.
+  audience      SfyAudience           @default(ALL_STAFF)
+  /// Shown prominently to employees (current procedures / emergency information).
+  isEmergency   Boolean               @default(false)
+  language      String                @default("en")
+  tags          String[]
+  archivedAt    DateTime?
+  archiveReason String?
+  createdById   String
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  version       Int                   @default(1)
+  revisions     SfyDocumentRevision[]
+
+  @@index([categoryId])
+  @@map("sfy_document")
+}
+
+enum SfyRevisionStatus {
+  PENDING_APPROVAL
+  APPROVED
+  SUPERSEDED
+  REJECTED
+}
+
+/// File, checksum and number are immutable (trigger); only the approval fields change.
+model SfyDocumentRevision {
+  id             String            @id @default(cuid())
+  documentId     String
+  document       SfyDocument       @relation(fields: [documentId], references: [id])
+  revision       Int
+  fileId         String
+  sha256         String
+  mimeType       String
+  originalName   String
+  changeSummary  String?
+  /// Marked by the uploader: a material procedure change (management may then require retraining).
+  materialChange Boolean           @default(false)
+  status         SfyRevisionStatus @default(PENDING_APPROVAL)
+  uploadedById   String
+  uploadedAt     DateTime          @default(now())
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionNote   String?
+  publishedAt    DateTime?
+  supersededAt   DateTime?
+
+  @@unique([documentId, revision])
+  @@index([fileId])
+  @@map("sfy_document_revision")
+}
+
+enum SfyFormKind {
+  DIGITAL
+  PDF
+}
+
+model SfyFormTemplate {
+  id                String                   @id @default(cuid())
+  name              String                   @unique
+  description       String?
+  categoryId        String?
+  kind              SfyFormKind
+  /// Incident, near-miss and health forms: completed records need safety.confidential.read.
+  confidential      Boolean                  @default(false)
+  requiresSignature Boolean                  @default(true)
+  archivedAt        DateTime?
+  createdById       String
+  createdAt         DateTime                 @default(now())
+  versions          SfyFormTemplateVersion[]
+
+  @@map("sfy_form_template")
+}
+
+/// Immutable once published (trigger). Completed records point at the exact version.
+model SfyFormTemplateVersion {
+  id            String              @id @default(cuid())
+  templateId    String
+  template      SfyFormTemplate     @relation(fields: [templateId], references: [id])
+  version       Int
+  /// DIGITAL: [{key,label,type,required,options}]
+  fields        Json?
+  /// PDF: the blank form file.
+  fileId        String?
+  sha256        String
+  publishedById String
+  publishedAt   DateTime            @default(now())
+  notes         String?
+  submissions   SfyFormSubmission[]
+
+  @@unique([templateId, version])
+  @@map("sfy_form_template_version")
+}
+
+enum SfySubmissionStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+}
+
+model SfyFormSubmission {
+  id                String                 @id @default(cuid())
+  code              String                 @unique
+  templateVersionId String
+  templateVersion   SfyFormTemplateVersion @relation(fields: [templateVersionId], references: [id])
+  confidential      Boolean                @default(false)
+  projectId         String?
+  /// Employee the record is about (defaults to the submitter).
+  subjectUserId     String?
+  values            Json?
+  /// PDF forms: the completed copy uploaded by the person.
+  completedFileId   String?
+  completedSha256   String?
+  status            SfySubmissionStatus    @default(DRAFT)
+  contentHash       String?
+  createdById       String
+  createdAt         DateTime               @default(now())
+  submittedAt       DateTime?
+  reviewedById      String?
+  reviewedAt        DateTime?
+  reviewNote        String?
+  version           Int                    @default(1)
+
+  @@index([projectId])
+  @@index([createdById])
+  @@map("sfy_form_submission")
+}
+
+/// Authenticated acknowledgement / signature. Append-only (trigger). Bound to a hash of exactly what was signed.
+model SfySignature {
+  id          String   @id @default(cuid())
+  subjectType String
+  subjectId   String
+  signerId    String
+  signerName  String
+  statement   String
+  contentHash String
+  sessionId   String?
+  ip          String?
+  signedAt    DateTime @default(now())
+
+  @@index([subjectType, subjectId])
+  @@index([signerId])
+  @@map("sfy_signature")
+}
+
+model SfyAttachment {
+  id          String   @id @default(cuid())
+  subjectType String
+  subjectId   String
+  fileId      String
+  sha256      String
+  kind        String
+  note        String?
+  addedById   String
+  addedAt     DateTime @default(now())
+
+  @@index([subjectType, subjectId])
+  @@index([fileId])
+  @@map("sfy_attachment")
+}
+
+// ── Training centre ──
+
+model SfyCourse {
+  id              String             @id @default(cuid())
+  title           String
+  topic           String
+  archivedAt      DateTime?
+  /// Completions before this moment no longer count (management required retraining and a retest).
+  requalifyAfter  DateTime?
+  requalifyReason String?
+  /// Renewal interval in months, configured by management; null = no renewal configured.
+  renewalMonths   Int?
+  createdById     String
+  createdAt       DateTime           @default(now())
+  versions        SfyCourseVersion[]
+  assignments     SfyAssignment[]
+
+  @@map("sfy_course")
+}
+
+/// Immutable once published (trigger).
+model SfyCourseVersion {
+  id                 String           @id @default(cuid())
+  courseId           String
+  course             SfyCourse        @relation(fields: [courseId], references: [id])
+  version            Int
+  title              String
+  description        String?
+  instructions       String?
+  /// Manager-entered translations: { ar: { title, description, instructions } }.
+  translations       Json?
+  /// Required reading: SfyDocumentRevision ids (exact revisions).
+  readingRevisionIds String[]
+  /// Media files (videos, photos) for the course.
+  mediaFileIds       String[]
+  /// [{id,type:MC|TF|WRITTEN,prompt,options?,answer?,points,photoFileId?,translations?}]; null = no test.
+  questions          Json?
+  passScore          Int?
+  maxAttempts        Int?
+  publishedById      String
+  publishedAt        DateTime         @default(now())
+  changeNote         String?
+  attempts           SfyTestAttempt[]
+
+  @@unique([courseId, version])
+  @@map("sfy_course_version")
+}
+
+enum SfyAssignVia {
+  USER
+  ROLE
+  PROJECT
+}
+
+model SfyAssignment {
+  id           String       @id @default(cuid())
+  courseId     String
+  course       SfyCourse    @relation(fields: [courseId], references: [id])
+  userId       String
+  via          SfyAssignVia
+  viaRef       String?
+  activity     String?
+  dueDate      DateTime?    @db.Date
+  assignedById String
+  assignedAt   DateTime     @default(now())
+  cancelledAt  DateTime?
+  cancelReason String?
+
+  @@index([userId])
+  @@index([courseId])
+  @@map("sfy_assignment")
+}
+
+/// One row per completed course version (reading acknowledged and, if the version has a test, a passed attempt).
+model SfyCompletion {
+  id              String   @id @default(cuid())
+  courseId        String
+  courseVersionId String
+  userId          String
+  signatureId     String
+  attemptId       String?
+  completedAt     DateTime @default(now())
+
+  @@index([userId, courseId])
+  @@map("sfy_completion")
+}
+
+enum SfyAttemptStatus {
+  SUBMITTED
+  AWAITING_GRADING
+  PASSED
+  FAILED
+}
+
+/// Answers are immutable once submitted (trigger). Grading fields are written only by graders.
+model SfyTestAttempt {
+  id              String           @id @default(cuid())
+  courseVersionId String
+  courseVersion   SfyCourseVersion @relation(fields: [courseVersionId], references: [id])
+  userId          String
+  attemptNo       Int
+  answers         Json
+  submittedAt     DateTime         @default(now())
+  autoPoints      Int
+  manualPoints    Int?
+  maxPoints       Int
+  scorePercent    Int?
+  status          SfyAttemptStatus
+  gradedById      String?
+  gradedAt        DateTime?
+  gradeNotes      Json?
+
+  @@unique([courseVersionId, userId, attemptNo])
+  @@index([userId])
+  @@map("sfy_test_attempt")
+}
+
+// ── Certifications ──
+
+enum SfyVerification {
+  UNVERIFIED
+  VERIFIED
+  REJECTED
+}
+
+model SfyCertification {
+  id               String          @id @default(cuid())
+  userId           String
+  name             String
+  issuer           String?
+  number           String?
+  completedOn      DateTime?       @db.Date
+  /// Only as recorded from the certificate; never calculated or assumed.
+  expiresOn        DateTime?       @db.Date
+  fileId           String?
+  verification     SfyVerification @default(UNVERIFIED)
+  verifiedById     String?
+  verifiedAt       DateTime?
+  verificationNote String?
+  notes            String?
+  archivedAt       DateTime?
+  createdById      String
+  createdAt        DateTime        @default(now())
+  version          Int             @default(1)
+
+  @@index([userId])
+  @@map("sfy_certification")
+}
+
+/// Qualifications management has decided are required (by role or project). Never pre-configured.
+model SfyRequirement {
+  id          String    @id @default(cuid())
+  name        String
+  role        Role?
+  projectId   String?
+  notes       String?
+  createdById String
+  createdAt   DateTime  @default(now())
+  removedAt   DateTime?
+
+  @@index([projectId])
+  @@map("sfy_requirement")
+}
+
+/// Internal reminder rules (automation.safety.reminders). None pre-configured.
+model SfyReminderRule {
+  id             String    @id @default(cuid())
+  kind           String
+  daysBefore     Int
+  notifyManagers Boolean   @default(false)
+  createdById    String
+  createdAt      DateTime  @default(now())
+  removedAt      DateTime?
+
+  @@map("sfy_reminder_rule")
+}
+
+/// In-app notices produced by the reminder automation. Never sent outside LUMIA.
+model SfyNotice {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      String
+  refId     String
+  dueOn     DateTime  @db.Date
+  ruleId    String
+  message   String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@unique([userId, kind, refId, dueOn, ruleId])
+  @@map("sfy_notice")
+}
+
+// ── Hazard register ──
+
+enum SfyHazardStatus {
+  REPORTED
+  UNDER_REVIEW
+  CORRECTIVE_ACTION_REQUIRED
+  AWAITING_VERIFICATION
+  RESOLVED
+  REOPENED
+}
+
+model SfyHazard {
+  id                 String           @id @default(cuid())
+  code               String           @unique
+  projectId          String?
+  siteLabel          String?
+  location           String
+  description        String
+  activity           String?
+  existingControls   String?
+  immediateAttention Boolean          @default(false)
+  confidential       Boolean          @default(false)
+  status             SfyHazardStatus  @default(REPORTED)
+  reportedById       String
+  reportedAt         DateTime         @default(now())
+  responsibleUserId  String?
+  correctiveAction   String?
+  targetDate         DateTime?        @db.Date
+  resolutionNote     String?
+  verifiedById       String?
+  verifiedAt         DateTime?
+  recurrenceOfId     String?
+  updatedAt          DateTime         @updatedAt
+  version            Int              @default(1)
+  events             SfyHazardEvent[]
+
+  @@index([projectId])
+  @@index([status])
+  @@index([reportedById])
+  @@map("sfy_hazard")
+}
+
+/// Append-only (trigger).
+model SfyHazardEvent {
+  id         String           @id @default(cuid())
+  hazardId   String
+  hazard     SfyHazard        @relation(fields: [hazardId], references: [id])
+  kind       String
+  fromStatus SfyHazardStatus?
+  toStatus   SfyHazardStatus?
+  note       String?
+  fileId     String?
+  data       Json?
+  actorId    String
+  createdAt  DateTime         @default(now())
+
+  @@index([hazardId])
+  @@index([fileId])
+  @@map("sfy_hazard_event")
+}
+
+model SfyHazardLink {
+  id        String    @id @default(cuid())
+  hazardId  String
+  kind      String
+  refId     String
+  note      String?
+  addedById String
+  addedAt   DateTime  @default(now())
+  removedAt DateTime?
+
+  @@unique([hazardId, kind, refId])
+  @@map("sfy_hazard_link")
+}
+
+// ── Project safety workspace ──
+
+model SfyProjectItem {
+  id        String    @id @default(cuid())
+  projectId String
+  kind      String
+  refId     String
+  label     String
+  note      String?
+  /// Tender documents: the file of the exact version retrieved.
+  fileId    String?
+  addedById String
+  addedAt   DateTime  @default(now())
+  removedAt DateTime?
+
+  @@unique([projectId, kind, refId])
+  @@index([projectId])
+  @@map("sfy_project_item")
+}
+
+enum SfyPackageStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+}
+
+model SfyPackage {
+  id           String           @id @default(cuid())
+  code         String           @unique
+  projectId    String
+  title        String
+  version      Int
+  status       SfyPackageStatus @default(DRAFT)
+  /// Exact items included: [{kind, refId, label, fileId, sha256, revision}]
+  items        Json
+  fileId       String?
+  sha256       String?
+  createdById  String
+  createdAt    DateTime         @default(now())
+  approvedById String?
+  approvedAt   DateTime?
+  sends        SfyPackageSend[]
+
+  @@unique([projectId, version])
+  @@map("sfy_package")
+}
+
+model SfyPackageSend {
+  id           String     @id @default(cuid())
+  packageId    String
+  package      SfyPackage @relation(fields: [packageId], references: [id])
+  recipients   Json
+  subject      String
+  body         String
+  preparation  String     @default("MANUAL")
+  approvalHash String?
+  approvedById String?
+  approvedAt   DateTime?
+  sendState    String     @default("NOT_SENT")
+  messageId    String?
+  sendError    String?
+  sentAt       DateTime?
+  createdById  String
+  createdAt    DateTime   @default(now())
+  version      Int        @default(1)
+
+  @@index([packageId])
+  @@map("sfy_package_send")
+}
+
+// ── AI Safety Assistant (OFF by default) ──
+
+model SfyAiRun {
+  id                String    @id @default(cuid())
+  userId            String
+  task              String
+  question          String
+  sourceRevisionIds String[]
+  provider          String
+  model             String?
+  promptVersion     String
+  status            String
+  output            Json?
+  error             String?
+  reviewedById      String?
+  reviewedAt        DateTime?
+  reviewOutcome     String?
+  reviewNote        String?
+  createdAt         DateTime  @default(now())
+
+  @@index([userId])
+  @@map("sfy_ai_run")
+}

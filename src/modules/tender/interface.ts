@@ -55,10 +55,17 @@ export async function getDashboardSummary(now: Date) {
  * every price/labour/margin field stay inside System C.
  */
 const SPEC_FOLDERS = ["DRAWINGS", "SPECIFICATIONS", "ADDENDUMS"] as const;
+/** Safety Hub may also read the invitation folder (instructions and safety requirements). Never estimates, pricing, takeoffs, POs or correspondence. */
+const SAFETY_FOLDERS = ["INVITATION", "DRAWINGS", "SPECIFICATIONS", "ADDENDUMS"] as const;
+export type SpecPurpose = "materials" | "safety";
+const PURPOSE: Record<SpecPurpose, { key: string; folders: readonly string[] }> = {
+  materials: { key: "integration.c_a.materials_documents", folders: SPEC_FOLDERS },
+  safety: { key: "integration.safety.tender_documents", folders: SAFETY_FOLDERS },
+};
 
 export interface SpecDocumentRef {
   documentId: string;
-  folder: (typeof SPEC_FOLDERS)[number];
+  folder: (typeof SAFETY_FOLDERS)[number];
   title: string;
   versions: { versionId: string; version: number; fileId: string; uploadedAt: Date; notes: string | null; isLatest: boolean }[];
 }
@@ -70,13 +77,14 @@ async function tendersForCompanyProject(companyProjectId: string) {
 }
 
 /** Drawing/specification/addendum documents of the tender awarded as this company project. No other fields leave C. */
-export async function listSpecDocumentsForCompanyProject(companyProjectId: string): Promise<SpecDocumentRef[]> {
-  await assertIntegrationEnabled("integration.c_a.materials_documents");
+export async function listSpecDocumentsForCompanyProject(companyProjectId: string, purpose: SpecPurpose = "materials"): Promise<SpecDocumentRef[]> {
+  const p = PURPOSE[purpose];
+  await assertIntegrationEnabled(p.key);
   if (!companyProjectId) return [];
   const tenderIds = await tendersForCompanyProject(companyProjectId);
   if (!tenderIds.length) return [];
   const docs = await db.tdrDocument.findMany({
-    where: { tenderId: { in: tenderIds }, archived: false, folder: { in: [...SPEC_FOLDERS] } },
+    where: { tenderId: { in: tenderIds }, archived: false, folder: { in: [...p.folders] as (typeof SAFETY_FOLDERS)[number][] } },
     include: { versions: { orderBy: { version: "desc" } } },
     orderBy: [{ folder: "asc" }, { title: "asc" }],
   });
@@ -89,8 +97,8 @@ export async function listSpecDocumentsForCompanyProject(companyProjectId: strin
 }
 
 /** One version, re-validated against the company project (the caller cannot reach a version of another project). */
-export async function getSpecDocumentVersion(companyProjectId: string, versionId: string) {
-  const docs = await listSpecDocumentsForCompanyProject(companyProjectId);
+export async function getSpecDocumentVersion(companyProjectId: string, versionId: string, purpose: SpecPurpose = "materials") {
+  const docs = await listSpecDocumentsForCompanyProject(companyProjectId, purpose);
   for (const d of docs) {
     const v = d.versions.find((x) => x.versionId === versionId);
     if (v) return { documentId: d.documentId, folder: d.folder, title: d.title, ...v, latestVersion: d.versions[0].version };

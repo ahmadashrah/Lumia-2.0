@@ -11,9 +11,11 @@ import { scanBytes } from "./scanner";
 export interface StoreFileInput {
   bytes: Buffer;
   filename: string;
-  ownerModule: "ops" | "crm" | "tender" | "finance" | "platform";
+  ownerModule: "ops" | "crm" | "tender" | "finance" | "safety" | "platform";
   /** Restrict to images (e.g. progress photos). */
   imagesOnly?: boolean;
+  /** Videos (MP4, MOV, WebM) are accepted only where a caller allows them (approved training videos). */
+  allowVideo?: boolean;
 }
 
 /**
@@ -28,6 +30,7 @@ export async function storeFile(actor: Actor, input: StoreFileInput) {
   const type = detectFileType(input.bytes, filename);
   if (!type) throw validation(`"${filename}" is not an allowed file type (PDF, images, DWG, Office documents, TXT/CSV).`);
   if (input.imagesOnly && type.kind !== "image") throw validation("Only photos are allowed here.");
+  if (type.kind === "video" && !input.allowVideo) throw validation("Videos can only be uploaded as Safety Hub training material.");
 
   const sha256 = sha256Hex(input.bytes);
   const now = new Date();

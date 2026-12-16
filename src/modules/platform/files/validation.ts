@@ -2,7 +2,7 @@
 export interface DetectedType {
   mime: string;
   ext: string;
-  kind: "image" | "pdf" | "office" | "cad" | "text";
+  kind: "image" | "pdf" | "office" | "cad" | "text" | "video";
 }
 
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -18,7 +18,10 @@ export function detectFileType(bytes: Buffer, filename: string): DetectedType | 
   if (startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4)) {
     const brand = bytes.subarray(8, 12).toString("ascii");
     if (["heic", "heix", "mif1", "msf1", "hevc"].includes(brand)) return { mime: "image/heic", ext: "heic", kind: "image" };
+    if (["isom", "iso2", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "dash"].includes(brand) && ["mp4", "m4v"].includes(ext)) return { mime: "video/mp4", ext: "mp4", kind: "video" };
+    if (brand === "qt  " && ext === "mov") return { mime: "video/quicktime", ext: "mov", kind: "video" };
   }
+  if (startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3]) && ext === "webm") return { mime: "video/webm", ext: "webm", kind: "video" };
   if (startsWith(bytes, [0x41, 0x43, 0x31, 0x30])) return { mime: "image/vnd.dwg", ext: "dwg", kind: "cad" }; // "AC10"
   if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) {
     const map: Record<string, string> = {

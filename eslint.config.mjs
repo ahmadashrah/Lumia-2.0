@@ -4,7 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 
 // Module boundary enforcement: a business module may only import another module's
 // public `interface.ts` (authorized integration surface), never its internals.
-const modules = ["ops", "crm", "tender", "finance"];
+const modules = ["ops", "crm", "tender", "finance", "safety"];
 const boundaryRules = modules.map((m) => ({
   files: [`src/modules/${m}/**/*.{ts,tsx}`],
   rules: {

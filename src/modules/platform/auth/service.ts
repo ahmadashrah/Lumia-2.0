@@ -239,3 +239,14 @@ export async function logout(token: string | undefined | null, actor?: Actor) {
 }
 
 export const __testing = { tokenHash };
+
+/**
+ * Re-check the signed-in user's own password before an authenticated signature or acknowledgement.
+ * Rate-limited; never signs on anyone else's behalf.
+ */
+export async function verifyOwnPassword(userId: string, password: string): Promise<boolean> {
+  await rateLimit(`signature:${userId}`, 10, 900);
+  const user = await db.user.findUnique({ where: { id: userId }, select: { passwordHash: true, status: true } });
+  if (!user || user.status !== "ACTIVE" || !password) return false;
+  return argonVerify(user.passwordHash, password).catch(() => false);
+}

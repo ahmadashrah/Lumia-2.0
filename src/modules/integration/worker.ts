@@ -10,6 +10,7 @@ import { getSetting } from "@/modules/platform/automations/settings";
 import { getUsersBasic } from "@/modules/platform/users/service";
 import { automationVersion } from "@/modules/platform/automations/register";
 import { dispatchDueReminders, recordReminderDelivery } from "@/modules/tender/interface";
+import { recordPackageDelivery, runSafetyReminders } from "@/modules/safety/interface";
 import { registerIntegrationHandlers } from "./handlers";
 
 registerIntegrationHandlers();
@@ -23,6 +24,10 @@ async function syncMessageSources(changes: MessageChange[]) {
     }
     if (c.sourceType === "OpsDrawdownRequest") {
       await recordDrawdownDelivery(c);
+      continue;
+    }
+    if (c.sourceType === "SfyPackageSend") {
+      await recordPackageDelivery(c);
       continue;
     }
     if (c.sourceType !== "TdrReminder") continue;
@@ -56,12 +61,14 @@ async function notifyFailures(items: Array<{ type: "job" | "message"; id: string
   return n;
 }
 
-export interface CycleResult { reminders: { queued: number; skipped: number; failed: number }; jobs: Record<string, number>; messages: Record<string, number>; failureNotices: number }
+export interface CycleResult { reminders: { queued: number; skipped: number; failed: number }; jobs: Record<string, number>; messages: Record<string, number>; failureNotices: number; safetyNotices: number }
 
 /** One worker cycle: reminders → jobs → messages → mirrors → failure notices. Safe to run concurrently (atomic claims). */
 export async function runWorkerCycle(): Promise<CycleResult> {
   // Each step reads the clock itself, so items queued by an earlier step of the same cycle are processed now.
   const reminders = await dispatchDueReminders(new Date());
+  // In-app safety reminders (automation.safety.reminders, OFF by default; the gate is checked inside).
+  const safety = await runSafetyReminders(new Date()).catch(() => ({ created: 0 }));
   const jobs = await runDueJobs(25, new Date());
   const msgs = await sendDueMessages(50, new Date());
   await syncMessageSources(msgs);
@@ -71,7 +78,7 @@ export async function runWorkerCycle(): Promise<CycleResult> {
   ];
   const failureNotices = await notifyFailures(failures);
   const count = <T extends { status: string }>(xs: T[]) => xs.reduce<Record<string, number>>((a, x) => ((a[x.status] = (a[x.status] ?? 0) + 1), a), {});
-  return { reminders, jobs: count(jobs), messages: count(msgs), failureNotices };
+  return { reminders, jobs: count(jobs), messages: count(msgs), failureNotices, safetyNotices: safety.created };
 }
 
 /** Manual "process queue now" for administrators (automation gates still apply to every item). */

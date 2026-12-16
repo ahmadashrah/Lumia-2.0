@@ -77,6 +77,22 @@ export const AUTOMATION_REGISTER: AutomationRegisterEntry[] = [
     allowedData: ["Job/message kind, status and error summary (no business payload)"],
     destinations: ["Internal email to designated administrators"],
   },
+  {
+    key: "automation.safety.reminders",
+    version: "1.0.0",
+    trigger: "Worker cycle, when a reminder rule configured in Safety Hub → Settings matches a training due date or certification expiry.",
+    operatedBy: "Switch: CEO. Rules: users with “Manage certifications”.",
+    allowedData: ["Course title and due date", "Certification name and expiry date"],
+    destinations: ["In-app Safety Hub notices to the employee (and managers when the rule says so). No email or SMS."],
+  },
+  {
+    key: "automation.safety.award_handover",
+    version: "0.0.0",
+    trigger: "Not implemented. Requires a separate CEO specification; switching it ON does nothing.",
+    operatedBy: "Switch: CEO.",
+    allowedData: [],
+    destinations: [],
+  },
 ];
 
 export const REGISTER_MAP = new Map(AUTOMATION_REGISTER.map((e) => [e.key, e]));

@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { Activity, Bot, Building2, ChevronsLeft, ChevronsRight, FileText, Gauge, HardHat, Menu, PaintBucket, Plug, ScrollText, Shield, ToggleRight, Users, Wallet, X } from "lucide-react";
 
 const ICONS = { gauge: Gauge, hardhat: HardHat, building: Building2, users: Users, file: FileText, wallet: Wallet, shield: Shield, toggle: ToggleRight, bot: Bot, plug: Plug, paint: PaintBucket, activity: Activity, scroll: ScrollText } as const;
-const TONE_DOT: Record<string, string> = { ops: "bg-ops", crm: "bg-crm", tender: "bg-tender", finance: "bg-finance", platform: "bg-slate-400" };
+const TONE_DOT: Record<string, string> = { ops: "bg-ops", crm: "bg-crm", tender: "bg-tender", finance: "bg-finance", safety: "bg-amber-500", platform: "bg-slate-400" };
 
 export interface SidebarItem {
   href: string;

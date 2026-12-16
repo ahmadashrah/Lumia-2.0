@@ -1,6 +1,6 @@
 import type { Role } from "@prisma/client";
 
-export type ModuleKey = "platform" | "ops" | "crm" | "tender" | "finance";
+export type ModuleKey = "platform" | "ops" | "crm" | "tender" | "finance" | "safety";
 
 export interface PermissionDef {
   key: string;
@@ -42,6 +42,17 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "ops.drawdowns.send", module: "ops", label: "Approve & send drawdown requests", description: "Approve exact recipients, email content and PDF, and send to the supplier.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.pdf_templates.manage", module: "ops", label: "Manage supplier PDF templates", description: "Upload supplier drawdown forms and configure field mappings.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.suppliers.manage", module: "ops", label: "Manage supplier contacts", description: "Configure approved supplier representatives and email addresses.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  // Safety Hub
+  { key: "safety.read", module: "safety", label: "View Safety Hub", description: "View approved safety documents, forms, courses and registers (non-confidential).", eligibleRoles: ALL_STAFF },
+  { key: "safety.library.manage", module: "safety", label: "Manage safety library", description: "Categories; upload, revise, approve, publish and archive safety documents.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.forms.manage", module: "safety", label: "Manage safety forms", description: "Create and publish form templates; review completed forms.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.training.manage", module: "safety", label: "Manage training", description: "Courses, tests, assignments, grading and retraining requirements.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.certifications.manage", module: "safety", label: "Manage certifications", description: "Record and verify certifications; configure required qualifications and reminder rules.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.hazards.manage", module: "safety", label: "Manage hazards", description: "Review hazards, assign corrective actions, verify and close.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.projects.manage", module: "safety", label: "Manage project safety", description: "Project safety workspaces, safety packages and tender safety documents.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.confidential.read", module: "safety", label: "Confidential incident & health records", description: "Open confidential incident, near-miss and health records.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.external.send", module: "safety", label: "Approve & send safety packages", description: "Approve the exact recipients, text and attachment of external safety emails and send them.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "safety.ai.use", module: "safety", label: "Use AI Safety Assistant", description: "Ask the AI Safety Assistant (when the CEO has switched it on).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.ai.use", module: "ops", label: "Use AI report writer", description: "Request AI translation/rewrite of selected report text (only when AI switch is ON).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
 
   // System B — CRM

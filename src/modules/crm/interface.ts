@@ -11,7 +11,7 @@ import { assertIntegrationEnabled, isModuleEnabled, isSwitchOn } from "@/modules
 import { normalizePhone } from "./normalize";
 import { createContact, ROLE_LABEL } from "./contacts";
 
-export type CrmIntegration = "integration.a_b.project_contacts" | "integration.b_c.client_lookup";
+export type CrmIntegration = "integration.a_b.project_contacts" | "integration.b_c.client_lookup" | "integration.safety.crm_contacts";
 
 export interface ContactBasic {
   id: string;
