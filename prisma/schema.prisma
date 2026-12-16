@@ -317,6 +317,8 @@ model OutboundMessage {
   correlationId     String
   channel           String
   automationKey     String?
+  /// Integration switch re-checked before every send attempt (e.g. supplier emails); closed → SUSPENDED.
+  integrationKey    String?
   toUserId          String?
   toAddress         String
   subject           String?
@@ -429,6 +431,10 @@ model OpsProject {
   reports       OpsReport[]
   scopeChanges  OpsScopeChange[]
   clientReports OpsClientReport[]
+  materialLinks OpsProjectMaterial[]
+  sourceDocs    OpsSourceDocument[]
+  paintSchedule OpsPaintSchedule?
+  drawdowns     OpsDrawdownRequest[]
 
   @@index([status])
   @@map("ops_project")
@@ -2087,4 +2093,442 @@ model OpsContactConsent {
   setAt      DateTime @updatedAt
 
   @@map("ops_contact_consent")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OPS — Materials & Submittals (amendment). All tables owned by OPS.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model OpsManufacturer {
+  id          String        @id @default(cuid())
+  name        String
+  /// Lower-case, whitespace-collapsed name used for uniqueness.
+  normalized  String        @unique
+  website     String?
+  notes       String?
+  archivedAt  DateTime?
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  materials   OpsMaterial[]
+
+  @@map("ops_manufacturer")
+}
+
+model OpsMaterial {
+  id             String                @id @default(cuid())
+  manufacturerId String
+  manufacturer   OpsManufacturer       @relation(fields: [manufacturerId], references: [id])
+  productName    String
+  productCode    String?
+  /// Free text (not a fixed list): e.g. "Interior paint", "Primer", "Sealant".
+  category       String
+  description    String?
+  finishes       String[]
+  notes          String?
+  archivedAt     DateTime?
+  archiveReason  String?
+  createdById    String
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  version        Int                   @default(0)
+  documents      OpsMaterialDocument[]
+  projectLinks   OpsProjectMaterial[]
+
+  @@index([manufacturerId])
+  @@index([category])
+  @@map("ops_material")
+}
+
+enum OpsMaterialDocType {
+  TDS
+  SDS
+  APPLICATION
+  INSTALLATION
+  CERTIFICATION
+  SUBMITTAL
+  OTHER
+}
+
+model OpsMaterialDocument {
+  id          String                   @id @default(cuid())
+  materialId  String
+  material    OpsMaterial              @relation(fields: [materialId], references: [id])
+  type        OpsMaterialDocType
+  title       String
+  archivedAt  DateTime?
+  createdById String
+  createdAt   DateTime                 @default(now())
+  revisions   OpsMaterialDocRevision[]
+
+  @@unique([materialId, type, title])
+  @@map("ops_material_document")
+}
+
+/// Revisions are never overwritten or deleted; the highest revision is current.
+model OpsMaterialDocRevision {
+  id           String              @id @default(cuid())
+  documentId   String
+  document     OpsMaterialDocument @relation(fields: [documentId], references: [id])
+  revision     Int
+  fileId       String
+  sha256       String
+  label        String?
+  notes        String?
+  uploadedById String
+  uploadedAt   DateTime            @default(now())
+
+  @@unique([documentId, revision])
+  @@index([fileId])
+  @@map("ops_material_doc_revision")
+}
+
+/// Project ↔ material association. References the library record; files are never duplicated.
+model OpsProjectMaterial {
+  id           String      @id @default(cuid())
+  projectId    String
+  project      OpsProject  @relation(fields: [projectId], references: [id])
+  materialId   String
+  material     OpsMaterial @relation(fields: [materialId], references: [id])
+  notes        String?
+  approvedById String
+  approvedAt   DateTime    @default(now())
+  removedAt    DateTime?
+  removedById  String?
+
+  @@unique([projectId, materialId])
+  @@map("ops_project_material")
+}
+
+enum OpsSourceOrigin {
+  TENDER
+  OPS
+}
+
+enum OpsSourceDocType {
+  ARCHITECTURAL_DRAWING
+  FINISH_SCHEDULE
+  PAINTING_SPECIFICATION
+  ROOM_FINISH_SCHEDULE
+  INTERIOR_ELEVATION
+  ADDENDUM
+  CONSTRUCTION_REVISION
+  OTHER
+}
+
+/// A drawing/specification explicitly selected by an authorized OPS user for a project.
+/// A TENDER origin stores only the reference handed out by the tender interface.
+model OpsSourceDocument {
+  id           String           @id @default(cuid())
+  projectId    String
+  project      OpsProject       @relation(fields: [projectId], references: [id])
+  origin       OpsSourceOrigin
+  /// Stable key of the logical document (tender document id or OPS document id).
+  documentKey  String
+  /// Tender document version id or OPS document revision id.
+  versionRef   String
+  version      Int
+  fileId       String
+  sha256       String
+  mimeType     String
+  title        String
+  docType      OpsSourceDocType
+  selectedById String
+  selectedAt   DateTime         @default(now())
+  removedAt    DateTime?
+  removedById  String?
+
+  @@unique([projectId, versionRef])
+  @@index([fileId])
+  @@map("ops_source_document")
+}
+
+enum OpsScheduleStatus {
+  DRAFT
+  APPROVED
+}
+
+model OpsPaintSchedule {
+  id          String                  @id @default(cuid())
+  projectId   String                  @unique
+  project     OpsProject              @relation(fields: [projectId], references: [id])
+  status      OpsScheduleStatus       @default(DRAFT)
+  createdById String
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  version     Int                     @default(0)
+  items       OpsScheduleItem[]
+  approvals   OpsScheduleApproval[]
+  runs        OpsExtractionRun[]
+  changes     OpsScheduleItemChange[]
+
+  @@map("ops_paint_schedule")
+}
+
+enum OpsItemOrigin {
+  AI
+  MANUAL
+}
+
+enum OpsItemStatus {
+  PENDING_REVIEW
+  ACCEPTED
+  REJECTED
+}
+
+model OpsScheduleItem {
+  id               String           @id @default(cuid())
+  scheduleId       String
+  schedule         OpsPaintSchedule @relation(fields: [scheduleId], references: [id])
+  origin           OpsItemOrigin
+  extractionRunId  String?
+  status           OpsItemStatus    @default(PENDING_REVIEW)
+  reference        String?
+  manufacturer     String?
+  product          String?
+  colourName       String?
+  colourCode       String?
+  finish           String?
+  surfaceType      String?
+  location         String?
+  sourceDocumentId String?
+  sheetOrPage      String?
+  specSection      String?
+  documentRevision String?
+  sourceExcerpt    String?
+  isSubstitution   Boolean          @default(false)
+  /// Conventional checks: missing fields, conflicts, outdated source, etc.
+  flags            String[]
+  resolutionNote   String?
+  requiresDrawdown Boolean          @default(false)
+  sampleQuantity   Int?
+  /// The untouched AI output for this item (null for manual items).
+  aiOriginal       Json?
+  sortOrder        Int              @default(0)
+  createdById      String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  version          Int              @default(0)
+
+  @@index([scheduleId])
+  @@map("ops_schedule_item")
+}
+
+/// Append-only record of every correction/decision made to a schedule item.
+model OpsScheduleItemChange {
+  id         String           @id @default(cuid())
+  scheduleId String
+  schedule   OpsPaintSchedule @relation(fields: [scheduleId], references: [id])
+  itemId     String
+  action     String
+  before     Json?
+  after      Json?
+  note       String?
+  actorId    String
+  createdAt  DateTime         @default(now())
+
+  @@index([itemId])
+  @@map("ops_schedule_item_change")
+}
+
+model OpsScheduleApproval {
+  id               String           @id @default(cuid())
+  scheduleId       String
+  schedule         OpsPaintSchedule @relation(fields: [scheduleId], references: [id])
+  /// SHA-256 over the accepted items and the exact source document versions.
+  hash             String
+  snapshot         Json
+  approvedById     String
+  approvedAt       DateTime         @default(now())
+  supersededAt     DateTime?
+  supersededReason String?
+
+  @@index([scheduleId])
+  @@map("ops_schedule_approval")
+}
+
+enum OpsAiRunStatus {
+  SUCCEEDED
+  FAILED
+  REFUSED
+}
+
+model OpsExtractionRun {
+  id            String           @id @default(cuid())
+  scheduleId    String
+  schedule      OpsPaintSchedule @relation(fields: [scheduleId], references: [id])
+  requestedById String
+  /// [{ sourceDocumentId, versionRef, version, sha256, title }]
+  sources       Json
+  promptVersion String
+  provider      String
+  model         String
+  status        OpsAiRunStatus
+  output        Json?
+  error         String?
+  usage         Json?
+  itemCount     Int              @default(0)
+  createdAt     DateTime         @default(now())
+
+  @@map("ops_extraction_run")
+}
+
+enum OpsPdfKind {
+  FILLABLE
+  FLAT
+}
+
+model OpsPdfTemplate {
+  id          String                  @id @default(cuid())
+  name        String                  @unique
+  supplier    String
+  archivedAt  DateTime?
+  createdById String
+  createdAt   DateTime                @default(now())
+  versions    OpsPdfTemplateVersion[]
+
+  @@map("ops_pdf_template")
+}
+
+model OpsPdfTemplateVersion {
+  id             String         @id @default(cuid())
+  templateId     String
+  template       OpsPdfTemplate @relation(fields: [templateId], references: [id])
+  version        Int
+  /// The original uploaded PDF — never modified.
+  fileId         String
+  sha256         String
+  kind           OpsPdfKind
+  /// Fields detected from the PDF itself: [{ name, type, options? }]
+  detectedFields Json
+  /// [{ width, height }] per page
+  pages          Json
+  /// Admin-defined mapping; null until configured (template is PENDING).
+  mapping        Json?
+  mappedById     String?
+  mappedAt       DateTime?
+  uploadedById   String
+  uploadedAt     DateTime       @default(now())
+
+  @@unique([templateId, version])
+  @@map("ops_pdf_template_version")
+}
+
+model OpsSupplierContact {
+  id          String    @id @default(cuid())
+  supplier    String
+  name        String
+  email       String
+  phone       String?
+  branch      String?
+  notes       String?
+  archivedAt  DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([supplier, email])
+  @@map("ops_supplier_contact")
+}
+
+enum OpsDrawdownStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  SENT
+  RECEIVED
+  SUBMITTED_TO_CLIENT
+  ACCEPTED
+  REJECTED
+  REVISION_REQUIRED
+  CANCELLED
+}
+
+enum OpsSendState {
+  NOT_SENT
+  QUEUED
+  SENT
+  FAILED
+  UNCERTAIN
+  SENT_OUTSIDE
+}
+
+model OpsDrawdownRequest {
+  id                 String             @id @default(cuid())
+  code               String             @unique
+  projectId          String
+  project            OpsProject         @relation(fields: [projectId], references: [id])
+  scheduleApprovalId String?
+  status             OpsDrawdownStatus  @default(DRAFT)
+  /// Snapshot of the selected approved schedule items (colours) at creation.
+  items              Json
+  requiredBy         DateTime?          @db.Date
+  instructions       String?
+  /// Values typed by a person for fields the system cannot determine.
+  manualValues       Json?
+  templateVersionId  String?
+  generatedFileId    String?
+  generatedSha256    String?
+  generatedAt        DateTime?
+  /// TEMPLATE = generated from the configured template; UPLOAD = completed PDF uploaded by a person.
+  pdfMethod          String?
+  recipients         String[]
+  subject            String?
+  body               String?
+  emailPreparation   String?
+  approvalHash       String?
+  approvedById       String?
+  approvedAt         DateTime?
+  sendState          OpsSendState       @default(NOT_SENT)
+  messageId          String?
+  sendError          String?
+  sentAt             DateTime?
+  createdById        String
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  version            Int                @default(0)
+  events             OpsDrawdownEvent[]
+  aiRuns             OpsDrawdownAiRun[]
+
+  @@index([projectId])
+  @@index([status])
+  @@map("ops_drawdown_request")
+}
+
+/// Append-only history of a drawdown request (status changes, notes, uploads, generation, delivery).
+model OpsDrawdownEvent {
+  id             String             @id @default(cuid())
+  requestId      String
+  request        OpsDrawdownRequest @relation(fields: [requestId], references: [id])
+  kind           String
+  fromStatus     OpsDrawdownStatus?
+  toStatus       OpsDrawdownStatus?
+  note           String?
+  fileId         String?
+  attachmentKind String?
+  data           Json?
+  actorId        String?
+  createdAt      DateTime           @default(now())
+
+  @@index([requestId])
+  @@index([fileId])
+  @@map("ops_drawdown_event")
+}
+
+model OpsDrawdownAiRun {
+  id            String             @id @default(cuid())
+  requestId     String
+  request       OpsDrawdownRequest @relation(fields: [requestId], references: [id])
+  requestedById String
+  promptVersion String
+  provider      String
+  model         String
+  status        OpsAiRunStatus
+  input         Json
+  output        Json?
+  error         String?
+  usage         Json?
+  createdAt     DateTime           @default(now())
+
+  @@map("ops_drawdown_ai_run")
 }

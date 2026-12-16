@@ -50,9 +50,19 @@ Source of truth in code: `src/modules/platform/permissions/catalog.ts`. Checks a
 | finance.period.close | Close/reopen periods | Executive, Finance |
 | finance.closeout | Project financial closeout | Executive, Finance |
 | finance.change_orders.transfer | Send approved scope changes to OPS | Executive, Finance |
+| ops.materials.read | View material library and data sheets | All staff (granted by the CEO) |
+| ops.materials.manage | Add/edit/archive materials, upload and revise data sheets, associate with projects | Executive, Manager |
+| ops.paint_schedules.manage | Select sources, review, correct and approve paint schedules | Executive, Manager |
+| ops.ai.paint_extraction | Request AI paint-schedule extraction | Executive, Manager |
+| ops.drawdowns.manage | Prepare drawdown requests (PDF, email, tracking) | Executive, Manager |
+| ops.drawdowns.send | Approve and send drawdown requests | Executive, Manager |
+| ops.pdf_templates.manage | Upload and map supplier PDF templates | Executive, Manager |
+| ops.suppliers.manage | Supplier representatives | Executive, Manager |
 
 ## Approval rules
 - **Internal POs:** approver needs `finance.po.approve` **and** a CEO-configured approval limit ≥ PO total (per currency). Without configured limits only the CEO approves. Creator cannot approve their own PO.
 - **Client report emails:** approval binds to a hash of subject, body, recipients and attachments; any change invalidates approval.
 - **CRM contact from a tender:** needs `tender.edit` on the tender **and** the user's own `crm.edit`, with `integration.b_c.contact_create` ON; duplicates need a written reason.
+- **Paint schedules:** approval binds to a fingerprint of the accepted entries and the source document versions used; any change, or a newer source revision, supersedes it.
+- **Drawdown emails:** approval (`ops.drawdowns.send`) binds to the PDF's SHA-256, recipients, subject, body, date, instructions and colours; any change returns the request to Draft. Sending re-verifies the PDF bytes.
 - **Switches:** CEO only, reason mandatory.

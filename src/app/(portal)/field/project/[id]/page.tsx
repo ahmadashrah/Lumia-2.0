@@ -110,6 +110,7 @@ export default async function FieldProjectPage({ params }: { params: Promise<{ i
       </section>
 
       <Link href={`/field/paint/${p.project.id}`} className="card flex min-h-14 items-center gap-3 p-4 font-semibold"><Palette size={22} aria-hidden /> {t.paintColours} ({p.paintCount})</Link>
+      <Link href={`/field/materials/${p.project.id}`} className="card flex min-h-14 items-center gap-3 p-4 font-semibold"><FileText size={22} aria-hidden /> {t.dataSheets}</Link>
 
       <section className="card p-4">
         <h2 className="font-semibold">{t.photos}</h2>

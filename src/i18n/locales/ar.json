@@ -222,5 +222,16 @@
  "aboutPhoto": "بخصوص صورة",
  "threadClosed": "أغلقت الإدارة هذه المحادثة. ابدأ رسالة جديدة إن احتجت مساعدة أخرى.",
  "operationsHint": "لأي أمر لا يخص مشروعاً واحداً.",
- "noContacts": "لا توجد جهات اتصال متاحة بعد."
+ "noContacts": "لا توجد جهات اتصال متاحة بعد.",
+ "dataSheets": "نشرات بيانات المنتجات",
+ "dataSheetsHint": "نشرات البيانات المعتمدة الحالية للمواد في هذا المشروع.",
+ "noDataSheets": "لا توجد نشرات بيانات مرتبطة بهذا المشروع بعد.",
+ "docTypeTDS": "نشرة البيانات الفنية",
+ "docTypeSDS": "نشرة بيانات السلامة",
+ "docTypeAPPLICATION": "تعليمات التطبيق",
+ "docTypeINSTALLATION": "تعليمات التركيب",
+ "docTypeCERTIFICATION": "شهادة",
+ "docTypeSUBMITTAL": "مستند تقديم",
+ "docTypeOTHER": "مستند آخر",
+ "download": "تنزيل"
 }

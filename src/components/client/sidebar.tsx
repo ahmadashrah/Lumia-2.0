@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
-import { Activity, Bot, Building2, ChevronsLeft, ChevronsRight, FileText, Gauge, HardHat, Menu, Plug, ScrollText, Shield, ToggleRight, Users, Wallet, X } from "lucide-react";
+import { Activity, Bot, Building2, ChevronsLeft, ChevronsRight, FileText, Gauge, HardHat, Menu, PaintBucket, Plug, ScrollText, Shield, ToggleRight, Users, Wallet, X } from "lucide-react";
 
-const ICONS = { gauge: Gauge, hardhat: HardHat, building: Building2, users: Users, file: FileText, wallet: Wallet, shield: Shield, toggle: ToggleRight, bot: Bot, plug: Plug, activity: Activity, scroll: ScrollText } as const;
+const ICONS = { gauge: Gauge, hardhat: HardHat, building: Building2, users: Users, file: FileText, wallet: Wallet, shield: Shield, toggle: ToggleRight, bot: Bot, plug: Plug, paint: PaintBucket, activity: Activity, scroll: ScrollText } as const;
 const TONE_DOT: Record<string, string> = { ops: "bg-ops", crm: "bg-crm", tender: "bg-tender", finance: "bg-finance", platform: "bg-slate-400" };
 
 export interface SidebarItem {
@@ -34,9 +34,16 @@ export function Sidebar({ main, admin, initialCollapsed }: { main: SidebarItem[]
     document.cookie = `lumia_sidebar=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
   }
 
+  const matches = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  /** The most specific matching link wins, so /ops does not light up on /ops/materials pages. */
+  const best = (hrefs: string[]) => hrefs.filter(matches).sort((a, b) => b.length - a.length)[0];
+  const activeTop = best([...main, ...admin].flatMap((i) => [i.href, ...(i.children ?? []).map((c) => c.href)]));
+  const activeItem = [...main, ...admin].find((i) => i.href === activeTop || (i.children ?? []).some((c) => c.href === activeTop));
+
   const renderItem = (item: SidebarItem) => {
     const Icon = ICONS[item.icon as keyof typeof ICONS] ?? Gauge;
-    const active = pathname === item.href || pathname.startsWith(item.href + "/");
+    const active = item === activeItem;
+    const activeChild = best((item.children ?? []).map((c) => c.href));
     return (
       <li key={item.href}>
         <Link
@@ -59,7 +66,7 @@ export function Sidebar({ main, admin, initialCollapsed }: { main: SidebarItem[]
           <ul className="mt-1 mb-2 space-y-0.5 border-s border-white/10 ps-3 ms-5">
             {item.children.map((c) => (
               <li key={c.href}>
-                <Link href={c.href} className={clsx("block rounded-md px-2 py-1.5 text-[13px]", pathname === c.href || pathname.startsWith(c.href + "/") ? "text-white" : "text-slate-400 hover:text-white")}>
+                <Link href={c.href} className={clsx("block rounded-md px-2 py-1.5 text-[13px]", c.href === activeChild ? "text-white" : "text-slate-400 hover:text-white")}>
                   {c.label}
                 </Link>
               </li>

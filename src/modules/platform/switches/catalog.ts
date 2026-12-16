@@ -16,6 +16,7 @@ export const SWITCHES: SwitchDef[] = [
   { key: "module.crm", category: "MODULE", label: "System B — CRM", description: "CRM module availability.", defaultEnabled: true },
   { key: "module.tender", category: "MODULE", label: "System C — Tender & Estimating", description: "Tender module availability.", defaultEnabled: true },
   { key: "module.finance", category: "MODULE", label: "System D — Finance", description: "Finance module availability.", defaultEnabled: true },
+  { key: "module.ops.materials", category: "MODULE", label: "OPS — Materials & Submittals", description: "Material library, project paint schedules, drawdown requests, PDF templates and supplier contacts. Requires Operations.", defaultEnabled: true, requiresModules: ["ops"] },
 
   // Authorized integration interfaces
   { key: "integration.a_b.project_contacts", category: "INTEGRATION", label: "A ↔ B project contacts", description: "Operations projects may reference CRM client PMs and superintendents.", defaultEnabled: true, requiresModules: ["ops", "crm"] },
@@ -27,6 +28,8 @@ export const SWITCHES: SwitchDef[] = [
   { key: "integration.c_d.award", category: "INTEGRATION", label: "C → D award delivery", description: "Confirmed award, contract, estimate and client PO information may be delivered to Finance.", defaultEnabled: true, requiresModules: ["tender", "finance"] },
   { key: "integration.d_b.financial_refs", category: "INTEGRATION", label: "D → B financial references", description: "CRM displays authorized invoice references (read-only).", defaultEnabled: true, requiresModules: ["finance", "crm"] },
   { key: "integration.d_a.change_orders", category: "INTEGRATION", label: "D → A scope changes", description: "Approved operational scope changes may be sent to Operations.", defaultEnabled: true, requiresModules: ["finance", "ops"] },
+  { key: "integration.c_a.materials_documents", category: "INTEGRATION", label: "C → A drawings & specifications for Materials", description: "Authorized OPS users may select drawings, specifications and addendums of the tender linked to the same company project. Never pricing, estimates, takeoffs or margins.", defaultEnabled: false, requiresModules: ["tender", "ops"] },
+  { key: "integration.ops.supplier_email", category: "INTEGRATION", label: "OPS → supplier drawdown emails", description: "Authorized users may send approved drawdown requests to configured supplier representatives through the company email provider.", defaultEnabled: false, requiresModules: ["ops"] },
   { key: "integration.dashboard.summaries", category: "INTEGRATION", label: "Modules → Command Centre", description: "Read-only management summaries for the CEO dashboard.", defaultEnabled: true },
 
   // Automations — ALL OFF by default
@@ -41,6 +44,8 @@ export const SWITCHES: SwitchDef[] = [
 
   // AI — OFF by default
   { key: "ai.ops.report_writer", category: "AI", label: "OPS client report writer (AI)", description: "AI may translate and rewrite selected report text. Human approval always required before sending.", defaultEnabled: false, requiresModules: ["ops"] },
+  { key: "ai.ops.colour_extraction", category: "AI", label: "OPS paint schedule extraction (AI)", description: "AI may read selected drawings/specifications and propose paint schedule entries for human review. Never approves or changes an approved schedule.", defaultEnabled: false, requiresModules: ["ops"] },
+  { key: "ai.ops.drawdown_assistant", category: "AI", label: "OPS drawdown email assistant (AI)", description: "AI may draft the wording of a drawdown request email from approved data. Never selects recipients, approves or sends.", defaultEnabled: false, requiresModules: ["ops"] },
 
   // Security / global
   { key: "security.company_lockdown", category: "SECURITY", label: "Company-wide account suspension", description: "Immediately suspends all non-CEO accounts and revokes their sessions.", defaultEnabled: false },

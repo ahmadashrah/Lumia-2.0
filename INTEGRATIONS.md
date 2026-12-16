@@ -16,6 +16,15 @@ Every interface lives in the owning module's `src/modules/<m>/interface.ts`, che
 | integration.d_a.change_orders | D → A | Approved scope change: reference, title, description, scope text, approved date (no monetary values) | `ops/interface.receiveScopeChange` — ✅ Phase 6 (manual “Send scope to Operations” or the automation; never carries amounts; OPS acknowledges) |
 | integration.dashboard.summaries | A/B/C/D → CEO | Aggregated read-only summaries | each module's `interface.getDashboardSummary` |
 
+## Materials & Submittals interfaces (OPS amendment 1) — all default OFF
+| Switch | Direction | Permitted data | Interface |
+|---|---|---|---|
+| integration.c_a.materials_documents | C → A | For the tender awarded (CONFIRMED) to the same company project only: documents in Drawings, Specifications and Addendums, their versions and files. Never estimates, prices, labour or margins | `tender/interface.listSpecDocumentsForCompanyProject`, `getSpecDocumentVersion`, `latestSpecVersions` (switch checked inside every call) |
+| integration.ops.supplier_email | A → supplier (email) | One approved drawdown request: subject, body, PDF attachment, to configured supplier representatives | `platform/messages` with `integrationKey` — the switch and the emergency shutdown are rechecked at every send attempt, so a queued retry is suspended when either is OFF |
+| ai.ops.colour_extraction | A → AI provider | The selected source document versions of one project | `providers/ai-materials.runPaintScheduleExtraction` (prompt `ops-paint-extraction-v1`) |
+| ai.ops.drawdown_assistant | A → AI provider | One drawdown request's project name, colours, dates and instructions (no recipients) | `providers/ai-materials.runDrawdownEmailWriter` (prompt `ops-drawdown-email-v1`) |
+Delivery results flow back through the worker's `syncMessageSources` → `ops/interface.recordDrawdownDelivery`. No supplier account, ordering or purchasing interface exists.
+
 ## Automations (all default OFF) — register: `src/modules/platform/automations/register.ts`
 | Key | Trigger | Action | Destinations |
 |---|---|---|---|
@@ -55,7 +64,7 @@ Configured by the CEO in Admin → Providers. Credentials encrypted (AES-256-GCM
 - Storage: local private directory or S3-compatible (env-configured).
 - Email: Zoho Mail (SMTP), generic SMTP, or Sandbox (records only).
 - SMS: Twilio (REST) or Sandbox.
-- AI: Anthropic Messages API (restricted OPS client-report writer only; default model `claude-opus-5-5`, CEO-editable; server-side refusal fallbacks enabled) or Sandbox AI (no AI, copies text; test modes). The AI never chooses recipients, attachments or sending; its output is a draft that a person approves (DECISIONS D-50 … D-55).
+- AI: Anthropic Messages API (restricted to the OPS client-report writer and the Materials & Submittals extraction and email wording, each behind its own switch; default model `claude-opus-5-5`, CEO-editable; server-side refusal fallbacks enabled) or Sandbox AI (no AI, copies text; test modes). The AI never chooses recipients, attachments or sending; its output is a draft that a person approves (DECISIONS D-50 … D-55).
 - Real Zoho/SMTP/Twilio credentials are not part of this build: the CEO enters them (encrypted, write-only) and uses “Test connection”. Until then messages go to the Sandbox provider.
 `LUMIA_FORCE_SANDBOX_PROVIDERS=true` forces sandbox providers in development and tests.
 

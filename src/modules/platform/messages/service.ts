@@ -3,7 +3,7 @@ import { db, type Tx } from "@/lib/db";
 import { AppError, notFound, rule } from "@/lib/errors";
 import type { Actor } from "../context";
 import { recordAudit } from "../audit/service";
-import { checkAutomationGate } from "../switches/service";
+import { assertIntegrationEnabled, checkAutomationGate, isSwitchOn } from "../switches/service";
 import { requirePermission } from "../permissions/check";
 import { sendVia, type OutAttachment } from "../providers/adapters";
 import { readFileBytes } from "../files/service";
@@ -22,6 +22,8 @@ export interface QueueInput {
   correlationId: string;
   channel: "EMAIL" | "SMS";
   automationKey: string | null;
+  /** Integration switch that must still be ON at every send attempt (manual sends to external parties). */
+  integrationKey?: string | null;
   toUserId?: string | null;
   toAddress: string;
   subject?: string | null;
@@ -35,7 +37,7 @@ export async function queueMessage(tx: Tx, m: QueueInput): Promise<{ message: Ou
   if (existing) return { message: existing, created: false };
   const message = await tx.outboundMessage.create({
     data: {
-      idempotencyKey: m.idempotencyKey, correlationId: m.correlationId, channel: m.channel, automationKey: m.automationKey, toUserId: m.toUserId ?? null,
+      idempotencyKey: m.idempotencyKey, correlationId: m.correlationId, channel: m.channel, automationKey: m.automationKey, integrationKey: m.integrationKey ?? null, toUserId: m.toUserId ?? null,
       toAddress: m.toAddress, subject: m.subject ?? null, body: m.body.slice(0, 20000), attachments: m.attachments?.length ? m.attachments : undefined, sourceModule: m.source.module, sourceType: m.source.type, sourceId: m.source.id,
     },
   });
@@ -57,6 +59,17 @@ export async function sendMessage(id: string, now = new Date()): Promise<Message
   if (m.automationKey) {
     const gate = await checkAutomationGate(m.automationKey);
     if (!gate.allowed) return upd({ status: "SUSPENDED", lastError: gate.reason ?? "Automation gate closed", attempts: { decrement: 1 } });
+  }
+  if (m.integrationKey) {
+    try {
+      await assertIntegrationEnabled(m.integrationKey);
+    } catch (e) {
+      return upd({ status: "SUSPENDED", lastError: (e as Error).message, attempts: { decrement: 1 } });
+    }
+    if (await isSwitchOn("global.automation_shutdown")) {
+      // Manual external sends are not automations, but a queued retry is: honour the emergency stop.
+      if (m.attempts > 1) return upd({ status: "SUSPENDED", lastError: "Global emergency automation shutdown is active.", attempts: { decrement: 1 } });
+    }
   }
   const provider = await activeProvider(m.channel as "EMAIL" | "SMS");
   if (!provider) return upd({ status: "FAILED", lastError: `No active ${m.channel.toLowerCase()} provider is configured.` });

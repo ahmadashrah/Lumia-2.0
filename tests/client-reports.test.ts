@@ -220,10 +220,15 @@ describe("architecture: AI is confined to the OPS client-report writer", () => {
       return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : [];
     });
   }
-  it("only providers/ai.ts imports the AI SDK, and only OPS client reports call the writer", () => {
+  it("only the authorized AI providers import the AI SDK, and each is called only from its authorized OPS feature", () => {
     const files = walk("src");
-    const sdk = files.filter((f) => /@anthropic-ai\/sdk/.test(readFileSync(f, "utf8")));
-    expect(sdk.map((f) => f.replace(/\\/g, "/"))).toEqual(["src/modules/platform/providers/ai.ts"]);
+    const norm = (f: string) => f.replace(/\\/g, "/");
+    const sdk = files.filter((f) => /@anthropic-ai\/sdk/.test(readFileSync(f, "utf8"))).map(norm).sort();
+    // ai.ts: client-report writer. ai-materials.ts: paint-schedule extraction and drawdown email wording (Materials & Submittals amendment).
+    expect(sdk).toEqual(["src/modules/platform/providers/ai-materials.ts", "src/modules/platform/providers/ai.ts"]);
+    const callers = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, "utf8"))).map(norm).sort();
+    expect(callers(/runPaintScheduleExtraction/)).toEqual(["src/modules/ops/extraction.ts", "src/modules/platform/providers/ai-materials.ts"]);
+    expect(callers(/runDrawdownEmailWriter/)).toEqual(["src/modules/ops/drawdowns.ts", "src/modules/platform/providers/ai-materials.ts"]);
     const writers = files.filter((f) => /runClientReportWriter/.test(readFileSync(f, "utf8"))).map((f) => f.replace(/\\/g, "/")).sort();
     expect(writers).toEqual(["src/modules/ops/client-reports.ts", "src/modules/platform/providers/ai.ts"]);
   });

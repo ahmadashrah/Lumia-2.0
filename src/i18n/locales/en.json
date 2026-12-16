@@ -222,5 +222,16 @@
  "aboutPhoto": "About a photo",
  "threadClosed": "This conversation was closed by management. Start a new message if you need more help.",
  "operationsHint": "For anything not about one project.",
- "noContacts": "No contacts are available yet."
+ "noContacts": "No contacts are available yet.",
+ "dataSheets": "Product data sheets",
+ "dataSheetsHint": "Current approved data sheets for the materials on this project.",
+ "noDataSheets": "No data sheets are linked to this project yet.",
+ "docTypeTDS": "Technical data sheet",
+ "docTypeSDS": "Safety data sheet",
+ "docTypeAPPLICATION": "Application instructions",
+ "docTypeINSTALLATION": "Installation instructions",
+ "docTypeCERTIFICATION": "Certification",
+ "docTypeSUBMITTAL": "Submittal",
+ "docTypeOTHER": "Other document",
+ "download": "Download"
 }

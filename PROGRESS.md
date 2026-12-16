@@ -1,6 +1,6 @@
 # Progress
 
-Current phase: **All 8 phases complete.** Remaining items need external credentials or CEO decisions (see below).
+Current phase: **All 8 phases, the Employee Portal and Materials & Submittals complete; Safety Hub next.** Remaining items need external credentials or CEO decisions (see below).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -146,7 +146,21 @@ Built inside OPS, reusing its accounts, permissions, records and audit. Migratio
    - regressions re-run;
    - defects fixed: an offline report was shown as "Failed" instead of "Waiting to send"; low contrast on the project code and success buttons; mixed English/Arabic ordering in the plan header.
 
+## Materials & Submittals (OPS amendment 1) — completed 2026-12-16
+Migrations `20261216090000_materials_submittals`, `20261216090100_message_integration_gate`. Operations → Materials & Submittals.
+1. **Material library:** manufacturers, materials (versioned edits, archive/restore), data sheets with append-only revisions, multi-file, bulk and CSV upload, search and filters, project associations, portal page "Product data sheets" (en/ar).
+2. **Sources and schedules:** explicit selection of OPS documents or (switch, OFF) awarded-tender drawings, specifications and addendums; outdated-revision detection; manual entries; review screen side by side with the source; flags; fingerprinted approval with automatic supersession.
+3. **AI extraction (OFF):** on request only, against the exact selected versions; proposals with sources and excerpts; AI originals and corrections kept; run log with provider, model and prompt version.
+4. **PDF templates:** upload of the official form; fields read from the PDF; mapping editor (fillable fields or coordinates for flat forms); separate filled copy per request; pending state when no form exists.
+5. **Drawdowns:** request from approved colours; generate or upload the PDF; email to configured supplier representatives (AI wording optional, OFF); approve exact content; explicit send through the gated provider; duplicate prevention; failed/uncertain handling; sent outside LUMIA; manual statuses, attachments, notes and history.
+6. **Testing:** `tests/materials.test.ts` (22 acceptance tests), AI-confinement architecture test updated, browser smoke of all 15 new pages.
+
 ## Outstanding / carried forward
+- Materials & Submittals:
+  - the official Sherwin-Williams form must be uploaded and mapped by the company (D-81);
+  - real supplier email needs real email credentials (D-49) and the CEO switching `integration.ops.supplier_email` ON;
+  - AI extraction quality on real drawings is untested (only the Sandbox AI was used; no API key, D-55);
+  - Arabic UI text for the data-sheets page was written by the developer, not reviewed by a native speaker.
 - Employee portal:
   - no push, email or SMS notifications (in-app only, D-68);
   - no UI for the CEO to set another person's phone-sharing consent (D-66);

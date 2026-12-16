@@ -34,6 +34,14 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "ops.client_reports.send", module: "ops", label: "Approve & send client reports", description: "Approve exact email content, recipients and attachments, and initiate sending.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.messages.manage", module: "ops", label: "Operations management inbox", description: "Read and answer every employee message, including messages not tied to a project (otherwise managers see messages for their own projects).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.announcements.manage", module: "ops", label: "Publish announcements", description: "Publish and withdraw announcements shown on the employee home screen.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.materials.read", module: "ops", label: "View material library", description: "Search and view the company material library and its data sheets.", eligibleRoles: ALL_STAFF },
+  { key: "ops.materials.manage", module: "ops", label: "Manage material library", description: "Add, edit, archive and restore manufacturers and materials; upload and revise data sheets; associate materials with accessible projects.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.paint_schedules.manage", module: "ops", label: "Manage project paint schedules", description: "Select project drawings/specifications, review, correct and approve paint schedules on accessible projects.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.ai.paint_extraction", module: "ops", label: "Request AI paint schedule extraction", description: "Request AI extraction of paint schedules from selected documents (only when the AI switch is ON).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.drawdowns.manage", module: "ops", label: "Prepare drawdown requests", description: "Create drawdown requests, generate PDFs, prepare emails and track status on accessible projects.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.drawdowns.send", module: "ops", label: "Approve & send drawdown requests", description: "Approve exact recipients, email content and PDF, and send to the supplier.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.pdf_templates.manage", module: "ops", label: "Manage supplier PDF templates", description: "Upload supplier drawdown forms and configure field mappings.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
+  { key: "ops.suppliers.manage", module: "ops", label: "Manage supplier contacts", description: "Configure approved supplier representatives and email addresses.", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
   { key: "ops.ai.use", module: "ops", label: "Use AI report writer", description: "Request AI translation/rewrite of selected report text (only when AI switch is ON).", eligibleRoles: ["EXECUTIVE", "MANAGER"] },
 
   // System B — CRM

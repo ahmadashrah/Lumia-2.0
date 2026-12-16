@@ -295,3 +295,35 @@ Defects found and fixed during this phase:
 - Service order: permission check now runs before validation in messaging and announcements.
 
 Not tested: real devices (only Playwright device emulation), screen readers, and native-speaker review of the Arabic text.
+
+## Materials & Submittals (OPS amendment 1) — 2026-12-16
+Commands run (final run, after all changes): `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, plus a Playwright browser smoke of the new pages against `next dev` on the test database (a production `next start` correctly refused to boot with test keys).
+
+| Suite | Result |
+|---|---|
+| tests/materials.test.ts (22) | ✅ pass |
+| tests/client-reports.test.ts (8, AI-confinement test updated to the authorized files and their callers) | ✅ pass |
+| Earlier suites | ✅ pass |
+| **Total** | **167 / 167 passed (17 files)** |
+| Typecheck / Lint / Build | ✅ clean (0 lint warnings) |
+| Browser smoke (CEO session, 1400 px): 15 pages — library, add, upload, manufacturers, material detail, schedules list and workspace, extraction, drawdown list, new and detail, templates list and mapping, suppliers, portal data sheets | ✅ all HTTP 200, 0 console errors |
+| Portal data sheets on a 390 px phone, English and Arabic | ✅ renders; Arabic `dir=rtl` with locale strings |
+
+Amendment scenarios (§12) and where they are covered in `tests/materials.test.ts`:
+- Incorrect extraction: sandbox mode that drops colour codes → entries flagged as missing; corrections logged, AI original kept.
+- Conflicting specifications: same reference with different colours → CONFLICT flag blocks approval until resolved with a note.
+- Outdated drawings: a newer revision of a used source supersedes the approval and flags OUTDATED_SOURCE.
+- Missing data: approval blockers list missing fields; PDF generation asks for undeterminable values.
+- Non-fillable PDFs: flat template with coordinate placements; capacity limit; unprintable (Arabic) text refused with a clear message.
+- Disabled AI: extraction and email wording refused; manual entry and manual email work.
+- Unauthorized access: library edits, template upload, extraction, approval and send refused without permission; another employee's project returns not found; employees get only current revisions.
+- Duplicate emails: second send of the same approved request refused (CONFLICT).
+- Failed delivery: provider rejection retried, suspended when the switch is turned OFF, then FAILED; explicit retry sends exactly once. Uncertain outcome blocks resending until reconciled.
+- Audit: one test walks the chain specification → schedule → approval → PDF → email → delivery and checks every audit row.
+
+Defects found and fixed during this phase:
+- A duplicate send returned a business-rule error instead of a conflict (the locked-state check now runs first).
+- The sidebar highlighted "Material Library" and "Operations" on every Materials & Submittals page (prefix matching); the most specific link now wins.
+- The search test depended on data from earlier runs in the persistent test database; it now uses unique names.
+
+Not tested: real AI extraction on real drawings (no API key; Sandbox AI only), real email delivery (sandbox provider), an actual Sherwin-Williams form (none supplied), screen readers, and native-speaker review of the Arabic text.

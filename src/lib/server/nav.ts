@@ -24,6 +24,7 @@ export const IMPLEMENTED_ROUTES = new Set<string>([
   "/crm", "/crm/companies", "/crm/contacts", "/crm/duplicates", "/search",
   "/tender", "/tender/list", "/tender/calendar", "/tender/reminders", "/tender/awards",
   "/finance", "/finance/projects", "/finance/purchase-orders", "/finance/expenses", "/finance/invoices", "/finance/periods", "/finance/settings",
+  "/ops/materials", "/ops/materials/schedules", "/ops/materials/extraction", "/ops/materials/drawdowns", "/ops/materials/templates", "/ops/materials/suppliers",
   "/dashboard", "/ops/client-reports", "/ops/messages", "/ops/announcements", "/ops/portal-contacts",
   "/admin/users", "/admin/switches", "/admin/automations", "/admin/providers", "/admin/jobs", "/admin/audit", "/account",
 ]);
@@ -39,7 +40,7 @@ function onlyImplemented(items: NavItem[]): NavItem[] {
 }
 
 export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: NavItem[] }> {
-  const sw = await getSwitchStates(["module.ops", "module.crm", "module.tender", "module.finance"]);
+  const sw = await getSwitchStates(["module.ops.materials", "module.ops", "module.crm", "module.tender", "module.finance"]);
   const main: NavItem[] = [];
   if (isCeo(actor) || can(actor, "platform.dashboard.read")) main.push({ href: "/dashboard", label: "Command Centre", icon: "gauge", tone: "platform" });
   if (can(actor, "ops.field.use") && !isCeo(actor)) main.push({ href: "/field", label: "My Work Today", icon: "hardhat", tone: "ops", disabled: !sw["module.ops"] });
@@ -66,6 +67,16 @@ export async function buildNav(actor: Actor): Promise<{ main: NavItem[]; admin: 
       ].filter((c) => opsStaff || c.href.startsWith("/ops/messages") || c.href === "/ops/announcements"),
     });
   }
+  const msAny = (p: string[]) => isCeo(actor) || canAny(actor, p);
+  const msChildren = [
+    { href: "/ops/materials", label: "Material Library", show: msAny(["ops.materials.manage"]) || (opsStaff && can(actor, "ops.materials.read")) },
+    { href: "/ops/materials/schedules", label: "Project Paint Schedules", show: msAny(["ops.paint_schedules.manage", "ops.ai.paint_extraction", "ops.drawdowns.manage"]) },
+    { href: "/ops/materials/extraction", label: "AI Colour Extraction", show: msAny(["ops.ai.paint_extraction", "ops.paint_schedules.manage"]) },
+    { href: "/ops/materials/drawdowns", label: "Drawdown Requests", show: msAny(["ops.drawdowns.manage", "ops.drawdowns.send"]) },
+    { href: "/ops/materials/templates", label: "PDF Templates", show: msAny(["ops.pdf_templates.manage", "ops.drawdowns.manage"]) },
+    { href: "/ops/materials/suppliers", label: "Supplier Contacts", show: msAny(["ops.suppliers.manage", "ops.drawdowns.manage", "ops.drawdowns.send"]) },
+  ].filter((c) => c.show).map(({ href, label }) => ({ href, label }));
+  if (msChildren.length) main.push({ href: msChildren[0]!.href, label: "Materials & Submittals", icon: "paint", tone: "ops", disabled: !sw["module.ops"] || !sw["module.ops.materials"], children: msChildren });
   if (can(actor, "crm.read"))
     main.push({ href: "/crm", label: "CRM", icon: "users", tone: "crm", disabled: !sw["module.crm"], children: [{ href: "/crm/companies", label: "Companies" }, { href: "/crm/contacts", label: "Contacts" }, { href: "/crm/duplicates", label: "Duplicates" }] });
   if (can(actor, "tender.read"))

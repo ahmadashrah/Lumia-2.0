@@ -1,4 +1,4 @@
-import { recordClientReportDelivery } from "@/modules/ops/interface";
+import { recordClientReportDelivery, recordDrawdownDelivery } from "@/modules/ops/interface";
 import { db } from "@/lib/db";
 import { automationActor, type Actor } from "@/modules/platform/context";
 import { recordAudit } from "@/modules/platform/audit/service";
@@ -19,6 +19,10 @@ async function syncMessageSources(changes: MessageChange[]) {
   for (const c of changes) {
     if (c.sourceType === "OpsClientReport") {
       await recordClientReportDelivery(c);
+      continue;
+    }
+    if (c.sourceType === "OpsDrawdownRequest") {
+      await recordDrawdownDelivery(c);
       continue;
     }
     if (c.sourceType !== "TdrReminder") continue;

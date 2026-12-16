@@ -6,7 +6,9 @@ import { db } from "@/lib/db";
 import type { Actor } from "@/modules/platform/context";
 import { can } from "@/modules/platform/permissions/check";
 import { hasProjectAccess, visibleProjectIds } from "./access";
-import { assertIntegrationEnabled, isModuleEnabled } from "@/modules/platform/switches/service";
+import { assertIntegrationEnabled, isModuleEnabled, isSwitchOn } from "@/modules/platform/switches/service";
+import { canAccessMaterialFile } from "./materials";
+import { canAccessDrawdownFile } from "./drawdowns";
 
 /** File download authorization for files owned by OPS records. */
 export async function canAccessOpsFile(actor: Actor, fileId: string): Promise<boolean | null> {
@@ -15,7 +17,7 @@ export async function canAccessOpsFile(actor: Actor, fileId: string): Promise<bo
     db.opsPhoto.findFirst({ where: { fileId } }),
     db.opsScoreEntry.findFirst({ where: { evidenceFileId: fileId } }),
   ]);
-  if (!rev && !photo && !score) return null; // not an OPS file
+  if (!rev && !photo && !score) return canAccessMaterialsFile(actor, fileId); // Materials & Submittals, or not an OPS file
   const anyOps = can(actor, "ops.field.use") || can(actor, "ops.projects.manage") || can(actor, "ops.projects.read_all") || can(actor, "ops.reports.read");
   if (!anyOps) return false;
   if (rev) return hasProjectAccess(actor, rev.document.projectId);
@@ -76,6 +78,23 @@ export async function opsSearchBasic(q: string) {
   return rows.map((r) => ({ id: r.id, label: `${r.code} — ${r.name}${r.companyReference ? ` (${r.companyReference})` : ""}`, status: r.status, hasReference: !!r.companyReference }));
 }
 export { recordClientReportDelivery, clientReportCounts } from "./client-reports";
+export { recordDrawdownDelivery } from "./drawdowns";
+
+/** Materials & Submittals files: library data sheets, selected source documents, templates, drawdown PDFs and uploads. */
+async function canAccessMaterialsFile(actor: Actor, fileId: string): Promise<boolean | null> {
+  const material = await canAccessMaterialFile(actor, fileId);
+  if (material !== null) return material;
+  const [source, template] = await Promise.all([db.opsSourceDocument.findFirst({ where: { fileId }, select: { projectId: true } }), db.opsPdfTemplateVersion.findFirst({ where: { fileId }, select: { id: true } })]);
+  if (source) {
+    if (!(await isSwitchOn("module.ops.materials"))) return false;
+    if (!can(actor, "ops.paint_schedules.manage") && !can(actor, "ops.drawdowns.manage") && !can(actor, "ops.ai.paint_extraction")) return false;
+    return hasProjectAccess(actor, source.projectId);
+  }
+  if (template) return (await isSwitchOn("module.ops.materials")) && (can(actor, "ops.pdf_templates.manage") || can(actor, "ops.drawdowns.manage"));
+  const dd = await canAccessDrawdownFile(actor, fileId, (p) => can(actor, p), (p) => hasProjectAccess(actor, p));
+  if (dd !== null) return dd && (await isSwitchOn("module.ops.materials"));
+  return null;
+}
 
 // ── Command Centre (read-only; caller authorizes the CEO / platform.dashboard.read) ─────────────────
 import { opsDashboardSummary } from "./dashboard";

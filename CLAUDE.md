@@ -11,7 +11,10 @@ Read PROGRESS.md first, then the doc relevant to your phase (ARCHITECTURE, INTEG
 - Every service entry point: `assertModuleEnabled` → permission check (`can`/`requirePermission`) → zod validation → transaction → `recordAudit(tx, …)`.
 - Deny by default. CEO holds everything implicitly; CEO-only operations use `requireCeo`.
 - Every automation has its own switch (default OFF) and must pass `checkAutomationGate` (honours global emergency shutdown).
-- AI exists ONLY in the OPS client-report writer, behind `ai.ops.report_writer` (default OFF), with human approval before sending.
+- AI exists ONLY where the CEO authorized it, each behind its own switch (default OFF) and with human review before anything is used or sent:
+  OPS client-report writer (`ai.ops.report_writer`, `providers/ai.ts`); Materials & Submittals paint-schedule extraction (`ai.ops.colour_extraction`)
+  and drawdown email wording (`ai.ops.drawdown_assistant`), both in `providers/ai-materials.ts`. `tests/client-reports.test.ts` pins these files and their callers.
+  AI never approves, selects recipients, sends, orders, or changes manufacturer instructions.
 - No invented business data, policies or financial figures. Unknown policies → restrictive configurable default + entry in DECISIONS.md.
 - Money: `decimal.js` via `src/lib/money.ts`, `Decimal(18,2)` columns. Never use JS floats for money. Never sum across currencies.
 - Audit log is append-only (DB trigger + hash chain). Never write code that updates/deletes `plat_audit_log`.
@@ -31,3 +34,10 @@ Read PROGRESS.md first, then the doc relevant to your phase (ARCHITECTURE, INTEG
 ## Workflow
 Implement incrementally per phase, keep the app working, update PROGRESS.md / TEST_REPORT.md / DECISIONS.md at the end of each phase.
 Record only actually executed test results.
+
+## Materials & Submittals (OPS amendment 1)
+- Lives in `src/modules/ops/{materials,paint-schedules,extraction,pdf-templates,suppliers,drawdowns}.ts` and `src/app/(app)/ops/materials`; tables are `ops_*`.
+  Area switch `module.ops.materials`; tender documents only via `tender/interface` behind `integration.c_a.materials_documents` (no estimating data).
+- Approved paint schedules and drawdown requests bind to fingerprints; any material change supersedes the approval. Never auto-modify the approved schedule.
+- Supplier email goes only to configured contacts, after approval of the exact PDF, recipients and text, behind `integration.ops.supplier_email` (rechecked at every send attempt).
+  Never bundle or imitate a Sherwin-Williams form: templates are uploaded by the company and their fields read from the PDF.

@@ -48,3 +48,60 @@ export async function getDashboardSummary(now: Date) {
   if (!(await _dashSwitchOn("integration.dashboard.summaries"))) return { available: false as const, reason: "Command Centre summaries are switched off." };
   return { available: true as const, data: await tenderDashboardSummary(now) };
 }
+
+// ── C → A: drawings & specifications for OPS Materials & Submittals (restricted, read-only) ─────────
+/**
+ * Only these folders are ever exposed. Estimates, takeoffs, submitted pricing, purchase orders, correspondence and
+ * every price/labour/margin field stay inside System C.
+ */
+const SPEC_FOLDERS = ["DRAWINGS", "SPECIFICATIONS", "ADDENDUMS"] as const;
+
+export interface SpecDocumentRef {
+  documentId: string;
+  folder: (typeof SPEC_FOLDERS)[number];
+  title: string;
+  versions: { versionId: string; version: number; fileId: string; uploadedAt: Date; notes: string | null; isLatest: boolean }[];
+}
+
+/** Tenders linked to the company project through a CONFIRMED (not cancelled) award. */
+async function tendersForCompanyProject(companyProjectId: string) {
+  const awards = await db.tdrAward.findMany({ where: { companyProjectId, status: "CONFIRMED" }, select: { tenderId: true } });
+  return [...new Set(awards.map((a) => a.tenderId))];
+}
+
+/** Drawing/specification/addendum documents of the tender awarded as this company project. No other fields leave C. */
+export async function listSpecDocumentsForCompanyProject(companyProjectId: string): Promise<SpecDocumentRef[]> {
+  await assertIntegrationEnabled("integration.c_a.materials_documents");
+  if (!companyProjectId) return [];
+  const tenderIds = await tendersForCompanyProject(companyProjectId);
+  if (!tenderIds.length) return [];
+  const docs = await db.tdrDocument.findMany({
+    where: { tenderId: { in: tenderIds }, archived: false, folder: { in: [...SPEC_FOLDERS] } },
+    include: { versions: { orderBy: { version: "desc" } } },
+    orderBy: [{ folder: "asc" }, { title: "asc" }],
+  });
+  return docs.map((d) => ({
+    documentId: d.id,
+    folder: d.folder as SpecDocumentRef["folder"],
+    title: d.title,
+    versions: d.versions.map((v, i) => ({ versionId: v.id, version: v.version, fileId: v.fileId, uploadedAt: v.uploadedAt, notes: v.notes, isLatest: i === 0 })),
+  }));
+}
+
+/** One version, re-validated against the company project (the caller cannot reach a version of another project). */
+export async function getSpecDocumentVersion(companyProjectId: string, versionId: string) {
+  const docs = await listSpecDocumentsForCompanyProject(companyProjectId);
+  for (const d of docs) {
+    const v = d.versions.find((x) => x.versionId === versionId);
+    if (v) return { documentId: d.documentId, folder: d.folder, title: d.title, ...v, latestVersion: d.versions[0].version };
+  }
+  return null;
+}
+
+/** Latest version number per tender document id (for outdated-source detection). Returns only spec folders. */
+export async function latestSpecVersions(companyProjectId: string, documentIds: string[]) {
+  const docs = await listSpecDocumentsForCompanyProject(companyProjectId);
+  const out: Record<string, number> = {};
+  for (const d of docs) if (documentIds.includes(d.documentId)) out[d.documentId] = d.versions[0]?.version ?? 0;
+  return out;
+}
