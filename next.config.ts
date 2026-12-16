@@ -30,7 +30,14 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "25mb" },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Stored files may be previewed inline (PDF viewer) by LUMIA's own pages only: same-origin framing, nothing else changes.
+    const fileHeaders = securityHeaders.map((h) =>
+      h.key === "X-Frame-Options" ? { ...h, value: "SAMEORIGIN" } : h.key === "Content-Security-Policy" ? { ...h, value: h.value.replace("frame-ancestors 'none'", "frame-ancestors 'self'") } : h,
+    );
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/files/:path*", headers: fileHeaders },
+    ];
   },
 };
 

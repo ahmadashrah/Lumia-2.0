@@ -25,6 +25,19 @@ Every interface lives in the owning module's `src/modules/<m>/interface.ts`, che
 | ai.ops.drawdown_assistant | A → AI provider | One drawdown request's project name, colours, dates and instructions (no recipients) | `providers/ai-materials.runDrawdownEmailWriter` (prompt `ops-drawdown-email-v1`) |
 Delivery results flow back through the worker's `syncMessageSources` → `ops/interface.recordDrawdownDelivery`. No supplier account, ordering or purchasing interface exists.
 
+
+## Safety Hub interfaces (amendment 2)
+| Switch | Default | Direction | Permitted data | Interface |
+|---|---|---|---|---|
+| integration.safety.ops_projects | ON | A → Safety | OPS projects, codes, names, the employee's assigned projects, project members | `ops/interface.projectForSafety`, `projectsForSafety`, project membership |
+| integration.safety.crm_contacts | OFF | B → Safety (read-only) | Active contacts with email of the project's client company or linked to the project; CRM is never written | `crm/interface` safety contact lookups (re-validated at send) |
+| integration.safety.external_email | OFF | Safety → client (email) | One approved package PDF plus approved attachments, approved recipients, subject and text. No confidential, health or training records | `platform/messages` queue with idempotency key per approval; switch and shutdown rechecked at send |
+| integration.safety.tender_documents | OFF | C → Safety | Invitation, drawings, specifications and addendums of the tender awarded to the same company project, retrieved manually. No estimating, pricing or labour data | `tender/interface` (switch checked inside each call) |
+| ai.safety.assistant | OFF | Safety → AI provider | Text of current approved revisions selected for one request | `providers/ai-safety.runSafetyAssistant` (prompt `safety-assistant-v1`) |
+| automation.safety.reminders | OFF | internal | In-app reminders for training due and certificates expiring, by configured rules | worker → `safety/interface.runSafetyReminders` (passes `checkAutomationGate`) |
+| automation.safety.award_handover | OFF | — | Reserved; not implemented. Switching it ON does nothing | `safety/interface.runAwardSafetyHandover` always returns `executed: false` |
+Delivery results flow back through the worker's `syncMessageSources` → `safety/interface.recordPackageDelivery`.
+
 ## Automations (all default OFF) — register: `src/modules/platform/automations/register.ts`
 | Key | Trigger | Action | Destinations |
 |---|---|---|---|

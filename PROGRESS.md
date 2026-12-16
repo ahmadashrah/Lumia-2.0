@@ -155,7 +155,34 @@ Migrations `20261216090000_materials_submittals`, `20261216090100_message_integr
 5. **Drawdowns:** request from approved colours; generate or upload the PDF; email to configured supplier representatives (AI wording optional, OFF); approve exact content; explicit send through the gated provider; duplicate prevention; failed/uncertain handling; sent outside LUMIA; manual statuses, attachments, notes and history.
 6. **Testing:** `tests/materials.test.ts` (22 acceptance tests), AI-confinement architecture test updated, browser smoke of all 15 new pages.
 
+## Safety Hub (amendment 2) — completed 2026-12-16
+Migrations `20261216120000_safety_hub`, `20261216120100_safety_project_item_file`. Module `src/modules/safety`; staff tab **Safety Hub** (amber); portal **Safety** (en/ar).
+1. **Library and forms:**
+   - library: free categories; upload, revise, approve (not by the uploader), supersede, archive and preview; emergency access while the module is OFF;
+   - forms: fillable-PDF and digital templates, completed records with attachments, and password-confirmed signatures preserved with a content hash;
+   - confidential records sit behind their own permission.
+2. **Training, tests and certifications:**
+   - courses with versions, current-revision reading, media, translations, and assignment by employee, role, project or activity;
+   - MC/TF/written/photo tests: automatic objective grading, human grading of written answers, attempt limits, retraining after a procedure change; signed completion that is "not an external certification", with no points;
+   - certification register with verification (not by the holder), missing/expired/expiring views, and internal reminder rules (OFF).
+3. **Hazard register:** manual statuses, corrective actions, verification by a different person, recurrence links, append-only events. Portal hazard reporting with immediate-attention flag, photos, no-blame note and an emergency stop-work banner.
+4. **Project safety and connections:**
+   - per-project workspace and versioned package PDF with approval;
+   - recipients from CRM client or project contacts (OFF), approved email send (OFF), manual tender document retrieval (OFF);
+   - non-executable automated award handover.
+5. **AI Safety Assistant (OFF):** on request only, over current approved revisions, with validated citations, run log and human review (accept/reject).
+6. **UI and testing:**
+   - 11 staff tabs (19 pages) and 6 portal pages in en/ar;
+   - `tests/safety.test.ts` (14 scenario tests); AI-confinement test updated;
+   - browser smoke of every page.
+
 ## Outstanding / carried forward
+- Safety Hub:
+  - real package email needs email credentials (D-49) and the CEO switching `integration.safety.crm_contacts` and `integration.safety.external_email` ON;
+  - the AI assistant was tested with the Sandbox AI only (D-55);
+  - no reminder rules, categories or courses are preconfigured (D-88): the company must enter its own manuals, forms and renewal periods;
+  - the Arabic UI text was written by the developer and needs review by a native speaker;
+  - videos over 50 MB are not supported (D-86).
 - Materials & Submittals:
   - the official Sherwin-Williams form must be uploaded and mapped by the company (D-81);
   - real supplier email needs real email credentials (D-49) and the CEO switching `integration.ops.supplier_email` ON;

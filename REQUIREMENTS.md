@@ -56,6 +56,28 @@ Part of OPS (System A): same accounts, permissions (`ops.field.use`), records an
 - R2-M.8 Drawdown requests: built from approved colours; PDF generated or uploaded; email to configured supplier representatives only; approval of the exact PDF, recipients and text; explicit send behind `integration.ops.supplier_email` (OFF); no duplicates; uncertain outcomes need reconciliation; "sent outside LUMIA" can be recorded. No orders or purchasing commitments.
 - R2-M.9 Register with manual statuses (Draft … Cancelled), attachments (photos, supplier confirmations, sample documents, client approvals), notes and full append-only history. Nothing is marked received or approved automatically.
 
+
+## R2-S — Safety Hub (amendment 2)
+- R2-S.1 Independent module `safety` (switch `module.safety`) reusing LUMIA's authentication, storage, permissions, localization and audit. Every feature has its own CEO switch; integrations, automations and AI default OFF.
+- R2-S.2 Library with free categories: upload, edit, categorize, revise, preview, download and archive manuals, SWPs, JHAs, FLRAs, emergency procedures, forms, toolbox talks, PPE, fall protection, respiratory, SDS, client requirements, training and WCB/COR material.
+  Formats: PDF, Word, Excel, photos and approved videos. Originals and every revision are kept with uploader, approval status and dates; current approved vs superseded is marked. Approval is by someone other than the uploader.
+- R2-S.3 Forms: fillable-PDF and digital templates kept separate from completed records; project/employee details, attachments, photos and dates. Authenticated signatures (password re-entry); nothing is auto-signed; the exact signed content is preserved.
+- R2-S.4 Training Centre: courses with documents (always the current approved revision), videos, reading and tests; assignment by employee, role, project or activity; manual renewal periods; en/ar plus configurable languages entered by managers.
+  History is preserved, and completion states it is not an external certification.
+- R2-S.5 Tests: multiple choice, true/false, written and photo/scenario questions; configurable pass score and attempts. Objective questions are graded by conventional code; written answers are graded by a person. Every attempt is recorded and employees cannot change results.
+  A material procedure change requires retraining. No points are deducted.
+- R2-S.6 Certification register: name, issuer, number, dates, file, verification status and verifier. Missing, expired and expiring items are shown; nothing is invented. Reminders are internal only, by configured rules (`automation.safety.reminders`, OFF); there is no assignment to hazardous tasks.
+- R2-S.7 Hazard register with manual statuses (Reported, Under Review, Corrective Action Required, Awaiting Verification, Resolved, Reopened), corrective actions, recurrence links and append-only events.
+  Employees report hazards from the portal and can request immediate attention. No penalties, and nothing is declared safe automatically. Closing needs human verification by someone other than the responsible person.
+  The portal states that emergencies and stop-work situations must not wait for the software.
+- R2-S.8 Project safety workspace per OPS project; manually built package PDF (index plus merged documents) with versions and approvals preserved. Training records and confidential records are never packaged.
+- R2-S.9 CRM connection (read-only, `integration.safety.crm_contacts`): recipients only from approved contacts of the client company or linked to the project. Recipients, text and attachments are approved by a person and the send is explicit (`integration.safety.external_email`). CRM is never modified.
+- R2-S.10 Tender connection by permanent project identifier, manual retrieval of invitation, drawings, specifications and addendums only (`integration.safety.tender_documents`). Future automated award handover is registered but not executable.
+- R2-S.11 AI Safety Assistant (`ai.safety.assistant`, OFF): on explicit request only, over current approved revisions, with validated citations (document and revision). It never decides, approves, certifies, closes, signs or sends; outputs are reviewed by a person, and every manual function works with AI OFF.
+- R2-S.12 Emergency access: approved safety documents stay readable when the module is OFF or the emergency shutdown is ON.
+- R2-S.13 UI: Safety Hub tab (Overview, Safety Manuals, Safety Forms, Training Centre, Safety Tests, Certifications, Hazard Register, Project Safety, Document Submissions, AI Assistant, Settings) with amber accents; mobile en/ar employee pages.
+- R2-S.14 Everything audited; separate permission for confidential incident and health records; files in private storage served only through access resolvers.
+
 ## R3 — System B CRM
 - R3.1 Companies: legal/operating names, office/mailing/billing addresses, phone, email, website, background, relationship history, notes, custom fields, contacts, projects, documents.
 - R3.2 Contacts: name, employer, position, department, emails/phones, professional roles, projects, notes, employment & relationship history; contact roles PM/superintendent/estimator/executive/property manager/AP.

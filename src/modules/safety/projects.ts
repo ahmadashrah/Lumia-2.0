@@ -568,3 +568,12 @@ export async function canAccessProjectSafetyFile(actor: Actor, fileId: string): 
   if (item?.kind === "TENDER_DOC" && !(await isSwitchOn(TENDER_SWITCH))) return false;
   return !!(await projectForSafety(actor, projectId));
 }
+
+/** Document Submissions: packages of every project the person can see, with their emails. */
+export async function listPackages(actor: Actor) {
+  await safetyGuard(actor, READ, "safety.package.list");
+  const projects = await projectsForSafety(actor);
+  const rows = await db.sfyPackage.findMany({ where: { projectId: { in: projects.map((p) => p.id) } }, orderBy: { createdAt: "desc" }, take: 300, include: { sends: { orderBy: { createdAt: "desc" } } } });
+  const byId = new Map(projects.map((p) => [p.id, p]));
+  return rows.map((r) => ({ ...r, project: byId.get(r.projectId)! }));
+}

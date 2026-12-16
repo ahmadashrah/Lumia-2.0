@@ -327,3 +327,36 @@ Defects found and fixed during this phase:
 - The search test depended on data from earlier runs in the persistent test database; it now uses unique names.
 
 Not tested: real AI extraction on real drawings (no API key; Sandbox AI only), real email delivery (sandbox provider), an actual Sherwin-Williams form (none supplied), screen readers, and native-speaker review of the Arabic text.
+
+## Safety Hub (amendment 2) — 2026-12-16
+Commands run (final run, after all changes): `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`. A Playwright browser smoke ran against `next dev` on the test database.
+
+| Suite | Result |
+|---|---|
+| tests/safety.test.ts (14 scenario tests) | ✅ pass |
+| tests/client-reports.test.ts (AI-confinement test now includes `providers/ai-safety.ts` and its callers) | ✅ pass |
+| Earlier suites | ✅ pass |
+| **Total** | **182 / 182 passed (18 files)** |
+| Typecheck / Lint / Build | ✅ clean |
+| Browser smoke, CEO at 1400 px: all 19 staff pages (Overview, Manuals and detail, Forms, template and completed record, Training and course, Tests, Certifications, Hazards and detail, Project Safety and workspace, Submissions and package, AI Assistant and run, Settings) | ✅ all HTTP 200, 0 console errors |
+| Browser smoke, FIELD employee at 390 px, English and Arabic: home, Safety, procedures, report hazard, certifications, course | ✅ all HTTP 200, 0 console errors; Arabic `dir=rtl`; missing course translations shown as the original, marked |
+| Portal hazard report submitted through the form (with the immediate-attention flag) | ✅ confirmation shown; report listed under "My hazard reports" |
+| A MANAGER without `ops.field.use` opening portal Safety pages | ✅ 404 (deny by default) |
+
+Amendment scenarios (§15) and where they are covered in `tests/safety.test.ts`:
+- **Outdated manuals:** a new approved revision supersedes the old one; employees cannot open the superseded file; the AI refuses superseded revisions; archived documents are hidden.
+- **Revised procedures:** a change to a course's procedure is reported, and retraining is required with the old completion kept.
+- **Failed tests:** failed attempt, retake limit, written answers awaiting human grading, every attempt recorded, no point entries created.
+- **Recurring hazards:** recurrence link; responsible person ≠ verifier; events append-only; project scope enforced.
+- **Expired certifications:** missing/expired shown; verification needs a file and a different person; reminders OFF, ON, deduplicated and stopped by the emergency shutdown.
+- **Unauthorized signatures:** wrong password and another user's signature refused; the signed content is preserved; signatures are append-only.
+- **AI inaccuracies:** an invalid output is refused; citations with an unknown source or a quote not found are dropped with a warning; rejecting an output needs a note.
+- **Incorrect recipients:** a contact outside the client company or project is refused, and recipients are re-validated at send; a tampered approval hash is refused.
+- **Disabled integrations:** with the CRM switch, email switch or AI switch OFF, the action is refused. The award handover is non-executable. Emergency access works with the module OFF.
+
+Defects found and fixed during this phase:
+- The project workspace showed a confidential form, because confidentiality was read from an already-filtered list. It now uses a separate query.
+- Inline PDF previews (Safety, and the existing Materials & Submittals pages) were blocked by `frame-ancestors 'none'`. `/api/files/*` now allows same-origin framing only (D-96).
+- The portal showed a hard-coded "OK" and English reminder text; both are now locale strings.
+
+Not tested: real AI on real safety manuals (Sandbox AI only), real email delivery (sandbox provider), PDF text extraction for quote checks (D-94), screen readers, and native-speaker review of the Arabic text.

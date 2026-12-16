@@ -434,3 +434,11 @@ export async function canAccessCourseFile(actor: Actor, fileId: string): Promise
   return !!(await db.sfyAssignment.findFirst({ where: { courseId: v.courseId, userId: actor.userId ?? "", cancelledAt: null }, select: { id: true } }));
 }
 
+
+/** Test attempts for the Safety Tests tab (written answers waiting for a person, and recent results). */
+export async function listAttempts(actor: Actor, f: { status?: SfyAttemptStatus } = {}) {
+  await safetyGuard(actor, [MANAGE, ...STAFF_READ], "safety.test.list");
+  const rows = await db.sfyTestAttempt.findMany({ where: f.status ? { status: f.status } : {}, orderBy: { submittedAt: "desc" }, take: 200, include: { courseVersion: { select: { id: true, version: true, title: true, courseId: true, questions: true, passScore: true } } } });
+  const names = Object.fromEntries((await getUsersBasic([...new Set(rows.map((r) => r.userId))])).map((u) => [u.id, u.name]));
+  return rows.map((r) => ({ ...r, userName: names[r.userId] ?? "—", questions: (r.courseVersion.questions as Question[] | null) ?? [] }));
+}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, BookOpen, Camera, CheckCircle2, ClipboardCheck, Clock, FileText, ListChecks, MapPin, Megaphone, MessageCircle, Navigation, Palette, Phone, Trophy, Users } from "lucide-react";
+import { AlertTriangle, BookOpen, Camera, CheckCircle2, ClipboardCheck, Clock, FileText, ListChecks, MapPin, Megaphone, MessageCircle, Navigation, Palette, Phone, ShieldAlert, Trophy, Users } from "lucide-react";
 import { fieldContext, dateFmt } from "./i18n";
 import { BigButton, LocalizedText, StaffRole } from "./ui";
 import { fmt } from "@/i18n/field";
@@ -132,6 +132,7 @@ export default async function FieldHome({ searchParams }: { searchParams: Promis
         <BigButton href="/field/reports" icon={<ClipboardCheck size={26} aria-hidden />} label={home.unsubmittedReports > 0 ? `${t.unsubmittedReports}: ${home.unsubmittedReports}` : t.myReports} tone={home.unsubmittedReports > 0 ? "dark" : "plain"} />
       </div>
       <Link href="/field/messages" className="card flex min-h-14 items-center gap-3 p-4 font-semibold"><MessageCircle size={22} aria-hidden /> {t.messages}</Link>
+      <Link href="/field/safety" className="flex min-h-14 items-center gap-3 rounded-xl border-2 border-amber-400 bg-amber-50 p-4 font-semibold text-amber-950 dark:border-amber-500/50 dark:bg-amber-500/10 dark:text-amber-100"><ShieldAlert size={22} aria-hidden /> {t.safety}</Link>
     </div>
   );
 }

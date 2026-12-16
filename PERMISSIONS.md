@@ -58,6 +58,17 @@ Source of truth in code: `src/modules/platform/permissions/catalog.ts`. Checks a
 | ops.drawdowns.send | Approve and send drawdown requests | Executive, Manager |
 | ops.pdf_templates.manage | Upload and map supplier PDF templates | Executive, Manager |
 | ops.suppliers.manage | Supplier representatives | Executive, Manager |
+| safety.read | View Safety Hub (non-confidential) | All staff — granted by the CEO (no role default) |
+| safety.library.manage | Categories; upload, revise, approve (not own uploads), archive safety documents | Executive, Manager |
+| safety.forms.manage | Form templates; review completed forms | Executive, Manager |
+| safety.training.manage | Courses, tests, assignments, grading written answers, retraining | Executive, Manager |
+| safety.certifications.manage | Record and verify certifications (not own); required qualifications; reminder rules | Executive, Manager |
+| safety.hazards.manage | Review hazards, corrective actions, verify (not as responsible person) and close | Executive, Manager |
+| safety.projects.manage | Project safety workspaces, packages, tender safety documents | Executive, Manager |
+| safety.confidential.read | Confidential incident, near-miss and health records | Executive, Manager |
+| safety.external.send | Approve and send safety packages | Executive, Manager |
+| safety.ai.use | Use the AI Safety Assistant (only while its switch is ON) | Executive, Manager |
+Employees use the Safety Hub portal pages with `ops.field.use` only and see their own records, assigned courses and approved procedures. Safety permissions have no role defaults: the CEO grants them.
 
 ## Approval rules
 - **Internal POs:** approver needs `finance.po.approve` **and** a CEO-configured approval limit ≥ PO total (per currency). Without configured limits only the CEO approves. Creator cannot approve their own PO.

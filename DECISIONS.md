@@ -90,3 +90,20 @@ Format: **D-nn** decision — rationale — status. "CEO" = requires CEO approva
 - **D-79** Template filling uses a standard PDF font; text it cannot print (for example Arabic) must be entered manually in Latin characters, or a completed PDF uploaded. A request with more colours than the form's mapped rows must be split. — CEO may adjust.
 - **D-80** AI rate limits for Materials & Submittals share the existing per-user and company-wide AI limits (D-58). — CEO may change.
 - **D-81** No Sherwin-Williams form is bundled with LUMIA. Until the company uploads and maps its official form, template configuration stays pending and requests use an uploaded completed PDF. — CEO to supply the form.
+
+### Safety Hub (amendment 2)
+- **D-82** Switch defaults: `module.safety` ON (like every module) and `integration.safety.ops_projects` ON, so the Hub works with OPS projects. The CRM, tender and external email connections, reminders, the AI assistant and the award handover are OFF. — CEO may change any of them.
+- **D-83** Employees use the Safety Hub portal pages with `ops.field.use`; staff pages need `safety.*` permissions, which have no role defaults and are granted by the CEO.
+- **D-84** Emergency access: approved safety documents stay readable (staff and portal) even when `module.safety` is OFF or the emergency shutdown is ON. Uploads, approvals, forms, training and sends stop.
+- **D-85** Separation of duties: a document is approved by someone other than its uploader; a hazard is verified and closed by someone other than the person responsible for the corrective action; a certification is verified by someone other than its holder. Editing a certification resets its verification. — CEO may relax.
+- **D-86** Videos are accepted only in the Safety Hub library and courses, within the existing 50 MB upload limit. Larger videos must be linked from a company-approved host, which is not built.
+- **D-87** "Activity" (for course assignment and hazards) is a free text label entered by managers; no activity catalogue was supplied.
+- **D-88** Reminders are in-app only, created by rules management configures. No rules are preconfigured (no invented renewal periods). The "expiring within 30 days" window on the register is display-only.
+- **D-89** Course reading always resolves to the current approved revision of each pinned document. A superseded or archived document disappears from the course instead of showing outdated content.
+- **D-90** Signatures (forms, course completion) require the signer's password to be re-entered; the signature stores the content hash and statement and is append-only.
+- **D-91** Packages never include training records or courses. Confidential forms and confidential hazards are refused; non-confidential hazards appear as a text page without names.
+- **D-92** Package recipients are restricted to active CRM contacts, with an email address, of the project's client company or linked to the project. They are re-validated against CRM at send time.
+- **D-93** Package items that are neither PDF nor image (Word, Excel, video) are sent as separate approved attachments rather than converted.
+- **D-94** AI citations are validated against the documents actually supplied: a finding with an unknown source is dropped and the user is warned. Quotes are checked word for word only for text sources, because PDF text is not extracted.
+- **D-95** Course content is authored in English; Arabic or other translations are entered by managers. When one is missing, the portal shows the original, marked.
+- **D-96** Stored files may be framed by LUMIA's own pages for inline PDF preview: `/api/files/*` sends `frame-ancestors 'self'`/`SAMEORIGIN`. Every other route keeps `'none'`/`DENY`.
